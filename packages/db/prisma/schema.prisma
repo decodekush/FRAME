@@ -1,0 +1,67 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Movie {
+  id              String   @id @default(cuid())
+  title           String
+  normalizedTitle String
+  genres          String[] // e.g. ["Action", "Comedy"]
+  releaseYear     Int      // e.g. 2014
+  boxOffice       BigInt   // Using BigInt because some movies make over $2 billion (exceeds standard Int limit)
+  contentRating   String   // e.g. "PG-13", "R", etc.
+  criticsScore    Float    // e.g. 7.8 (out of 10)
+  studio          String   // e.g., "Paramount Pictures"
+  topCast         String[] // e.g., ["Matthew McConaughey", "Anne Hathaway"]
+  director        String
+  runtimeMinutes  Int?
+  popularity      Int      @default(50)
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  dailyPuzzles    DailyPuzzle[]
+
+  @@unique([title, releaseYear])
+  @@index([normalizedTitle])
+  @@index([popularity(sort: Desc)])
+  @@index([releaseYear])
+}
+
+model DailyPuzzle {
+  id           String   @id @default(cuid())
+  puzzleNumber Int      @unique
+  date         DateTime @unique
+  plays        Int      @default(0)
+  wins         Int      @default(0)
+  totalGuesses Int      @default(0)
+
+  // Relationship: Every puzzle belongs to exactly one Movie
+  movieId      String
+  movie        Movie    @relation(fields: [movieId], references: [id])
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([date])
+}

@@ -19,11 +19,23 @@ export const nextJsConfig = [
     "next-env.d.ts",
   ]),
   {
+    files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs"],
     languageOptions: {
+      parserOptions: {
+        requireConfigFile: false,
+        babelOptions: {
+          presets: ["@babel/preset-typescript", "@babel/preset-react"],
+        },
+      },
       globals: {
         ...globals.browser,
+        ...globals.node,
         ...globals.serviceworker,
       },
+    },
+    rules: {
+      "no-undef": "off",
+      "no-unused-vars": "off",
     },
   },
   {

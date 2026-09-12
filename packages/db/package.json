@@ -1,0 +1,38 @@
+{
+  "name": "@repo/db",
+  "version": "1.0.0",
+  "description": "Prisma database client and 10,500+ movie catalog for Frames",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "prisma generate && tsc",
+    "check-types": "tsc --noEmit",
+    "lint": "eslint src --max-warnings 0",
+    "test": "vitest run",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:seed": "tsx src/seed.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "26.4.1",
+    "eslint": "10.9.1",
+    "prisma": "^5.22.0",
+    "tsx": "^4.23.13",
+    "typescript": "7.0.2",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "@repo/shared": "workspace:*"
+  }
+}
