@@ -1,159 +1,76 @@
-# Turborepo starter
+# Frames — Daily Movie Guessing Game
 
-This Turborepo starter is maintained by the Turborepo core team.
+Frames is a responsive full-stack daily movie deduction game combining **Wordle** daily puzzle mechanics with **Spotle**-style multi-attribute comparison feedback across an indexed catalog of **10,500+ films**.
 
-## Using this example
+## Architecture
 
-Run the following command:
+This Turborepo monorepo is organized into modular apps and shared packages:
 
-```sh
-npx create-turbo@latest
-```
+- **`apps/web`** — Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS v4 frontend:
+  - Server-Side Rendered (SSR) initial game shell for fast Largest Contentful Paint (LCP)
+  - Full WAI-ARIA 1.2 Combobox (`role="combobox"`, `role="listbox"`, `aria-activedescendant`, keyboard navigation, screen-reader `aria-live` announcements, and WCAG 2.1 AA focus/label compliance)
+  - Responsive layout: semantic comparison `<table>` on tablet/desktop and zero-overflow card grid on mobile (`375px+`)
+  - Client-side O(1) **LRU Cache** + **exhaustive-prefix local narrowing** + **180ms debouncing** + `AbortController` AJAX cancellation
+  - Lazy-loaded secondary modals (`Rules`, `Archive`, `Stats`, `Cache Telemetry`) via `next/dynamic`
+  - Runtime `/api/v1/[...path]` proxy route eliminating browser CORS preflight overhead
+- **`apps/api`** — Node.js + Express 5 + TypeScript REST API:
+  - Strict server-side request validation via Zod (`params`, `query`, `body`)
+  - In-memory bigram inverted search index backed by PostgreSQL (`pg_trgm` + `text_pattern_ops` indexes) delivering `<50ms` queries across 10,500+ records
+  - HTTP caching (`ETag`, `If-None-Match` -> `304 Not Modified`, `Cache-Control`), `gzip` compression, security headers, sliding-window rate limiting, and `X-Search-Latency-Ms` / `X-Response-Time` instrumentation
+  - Server-side secret protection: daily puzzle target attributes are never returned until the player wins or exhausts all 10 guesses
+- **`packages/shared`** — Shared TypeScript domain types, Spotle/Wordle 8-attribute comparison engine, `LRUCache` / `MovieSearchCache`, Unicode title normalization, and Zod validation schemas
+- **`packages/db`** — Prisma + PostgreSQL data layer with 10,500+ seeded movie records (`CURATED_MOVIES` + deterministic catalog generator) and rolling `DailyPuzzle` schedule
+- **`packages/ui`**, **`packages/eslint-config`**, **`packages/typescript-config`** — Shared UI and monorepo tooling
 
-## What's inside?
+## Game Rules
 
-This Turborepo includes the following packages/apps:
+Players have **10 guesses** to identify each daily film across **8 attributes**:
 
-### Apps and Packages
+| Attribute | Exact (`Green`) | Close / Partial (`Amber`) | Directional Hint |
+| --- | --- | --- | --- |
+| **Year** | Exact year | Within ±5 years | `↑ Higher` / `↓ Lower` |
+| **Genres** | Exact set | ≥1 shared genre | — |
+| **Box Office** | Exact gross | Within ±25% (or $25M) | `↑ Higher` / `↓ Lower` |
+| **Rating** | Exact MPAA rating | Adjacent MPAA tier | `↑ Stricter` / `↓ Milder` |
+| **Score** | Within ±0.05 | Within ±0.8 | `↑ Higher` / `↓ Lower` |
+| **Studio** | Exact studio | Same parent conglomerate | — |
+| **Director** | Exact match | Shared co-director | — |
+| **Top Cast** | Exact set | ≥1 shared cast member | — |
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `@next/eslint-plugin-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+## REST API Endpoints (`/api/v1`)
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+- `GET /api/v1/health` — Database health and catalog count check
+- `GET /api/v1/movies/search?q=<query>&limit=<1..25>&yearFrom=<year>&yearTo=<year>` — Validated low-latency catalog search with `ETag` and `X-Search-Latency-Ms`
+- `GET /api/v1/movies/:id` — Validated movie record lookup
+- `GET /api/v1/puzzle/daily?date=YYYY-MM-DD` — Daily puzzle metadata and community stats (without leaking the answer)
+- `GET /api/v1/puzzle/archive?page=<n>&pageSize=<n>` — Paginated past daily puzzles
+- `POST /api/v1/guesses` — Server-side validated guess evaluation (`{ movieId, puzzleDate?, guessNumber }`)
 
-### Utilities
+## Local Setup
 
-This Turborepo has some additional tools already setup for you:
+1. **Install dependencies**:
+   ```bash
+   pnpm install
+   ```
+2. **Configure environment files**:
+   - Copy `packages/db/.env.example` to `packages/db/.env` and set `DATABASE_URL` to your PostgreSQL instance.
+   - Optional: copy `apps/api/.env.example` to `apps/api/.env` and `apps/web/.env.example` to `apps/web/.env`.
+3. **Push schema & seed 10,500+ movies**:
+   ```bash
+   pnpm db:push
+   pnpm db:seed
+   ```
+4. **Run development servers**:
+   ```bash
+   pnpm dev
+   ```
+   - Web app: `http://localhost:3000`
+   - REST API: `http://localhost:3001`
 
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
+## Verification & Testing
 
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo build
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo build
-pnpm exec turbo build
-pnpm exec turbo build
-```
-
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo build --filter=docs
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-```
-
-### Develop
-
-To develop all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo dev
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo dev
-pnpm exec turbo dev
-pnpm exec turbo dev
-```
-
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo dev --filter=web
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
-
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo login
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo login
-pnpm exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-pnpm exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+- **Type-check all workspaces**: `pnpm check-types`
+- **Lint all workspaces (`--max-warnings 0`)**: `pnpm lint`
+- **Build all apps & packages**: `pnpm build`
+- **Run unit & integration test suites** (`packages/shared`, `packages/db`, `apps/api`, `apps/web`): `pnpm test`
+- **Run real-browser Chrome E2E, Web Vitals LCP & axe-core audit**: `pnpm test:e2e`
