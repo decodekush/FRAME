@@ -7,6 +7,8 @@ function makeMovie(id: string, title: string, popularity = 100): MovieSearchItem
     id,
     title,
     normalizedTitle: title.toLowerCase(),
+    industry: "Hollywood",
+    posterUrl: `/api/v1/movies/${id}/poster`,
     releaseYear: 2014,
     director: "Director",
     genres: ["Drama"],

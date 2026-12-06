@@ -63,6 +63,13 @@ const STUDIO_PARENT_GROUPS: ReadonlyArray<readonly string[]> = [
   ["netflix"],
   ["apple original films"],
   ["studio ghibli", "toho"],
+  ["yash raj films", "yrf"],
+  ["dharma productions"],
+  ["red chillies entertainment"],
+  ["excel entertainment", "tiger baby"],
+  ["maddock films"],
+  ["rajkumar hirani films", "vinod chopra films", "aamir khan productions"],
+  ["t-series", "bhansali productions"],
 ];
 
 function getStudioParentGroup(studio: string): number {

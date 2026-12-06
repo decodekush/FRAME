@@ -102,6 +102,25 @@ export const archiveQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(50).default(14),
 });
 
+export const calendarQuerySchema = z.object({
+  year: z.coerce.number().int().min(2026).max(2035).optional(),
+  month: z.coerce.number().int().min(1).max(12).optional(),
+});
+
+export const unlockMissedDaySchema = z.object({
+  date: puzzleDateSchema,
+});
+
+export const requestHintSchema = z.object({
+  puzzleDate: puzzleDateSchema.optional(),
+});
+
+export const devAuthLoginSchema = z.object({
+  provider: z.enum(["google", "github"]),
+  email: z.string().trim().email().max(120).optional(),
+  name: z.string().trim().min(2).max(60).optional(),
+});
+
 export const movieIdParamSchema = z.object({
   id: z
     .string()
@@ -114,3 +133,7 @@ export const movieIdParamSchema = z.object({
 export type SearchQueryInput = z.infer<typeof searchQuerySchema>;
 export type GuessSubmissionInput = z.infer<typeof guessSubmissionSchema>;
 export type ArchiveQueryInput = z.infer<typeof archiveQuerySchema>;
+export type CalendarQueryInput = z.infer<typeof calendarQuerySchema>;
+export type UnlockMissedDayInput = z.infer<typeof unlockMissedDaySchema>;
+export type RequestHintInput = z.infer<typeof requestHintSchema>;
+export type DevAuthLoginInput = z.infer<typeof devAuthLoginSchema>;
