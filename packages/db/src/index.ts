@@ -1,4 +1,14 @@
-import { PrismaClient, type Movie, type DailyPuzzle, Prisma } from "@prisma/client";
+import {
+  PrismaClient,
+  type Account,
+  type DailyPuzzle,
+  type Movie,
+  type PuzzleAttempt,
+  type Session,
+  type User,
+  type UserBadge,
+  Prisma,
+} from "@prisma/client";
 import {
   normalizeTitle,
   type MovieDto,
@@ -14,13 +24,32 @@ export const db = globalForPrisma.prisma ?? new PrismaClient();
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
 
 export { Prisma, PrismaClient };
-export type { Movie, DailyPuzzle };
+export type {
+  Account,
+  DailyPuzzle,
+  Movie,
+  PuzzleAttempt,
+  Session,
+  User,
+  UserBadge,
+};
+
+export function resolveMoviePosterUrl(
+  id: string,
+  posterUrl?: string | null,
+): string {
+  return posterUrl && posterUrl.trim().length > 0
+    ? posterUrl
+    : `/api/v1/movies/${id}/poster`;
+}
 
 export function toMovieDto(movie: Movie): MovieDto {
   return {
     id: movie.id,
     title: movie.title,
     normalizedTitle: movie.normalizedTitle || normalizeTitle(movie.title),
+    industry: movie.industry || "Hollywood",
+    posterUrl: resolveMoviePosterUrl(movie.id, movie.posterUrl),
     genres: movie.genres,
     releaseYear: movie.releaseYear,
     boxOffice: Number(movie.boxOffice),
@@ -34,11 +63,27 @@ export function toMovieDto(movie: Movie): MovieDto {
   };
 }
 
-export function toMovieSearchItem(movie: Movie): MovieSearchItem {
+export function toMovieSearchItem(
+  movie: Pick<
+    Movie,
+    | "id"
+    | "title"
+    | "normalizedTitle"
+    | "industry"
+    | "posterUrl"
+    | "releaseYear"
+    | "director"
+    | "genres"
+    | "contentRating"
+    | "popularity"
+  >,
+): MovieSearchItem {
   return {
     id: movie.id,
     title: movie.title,
     normalizedTitle: movie.normalizedTitle || normalizeTitle(movie.title),
+    industry: movie.industry || "Hollywood",
+    posterUrl: resolveMoviePosterUrl(movie.id, movie.posterUrl),
     releaseYear: movie.releaseYear,
     director: movie.director,
     genres: movie.genres,

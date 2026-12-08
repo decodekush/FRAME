@@ -1,5 +1,9 @@
+import { BOLLYWOOD_MOVIES } from "./bollywood-movies.js";
+
 export interface SeedMovieInput {
   title: string;
+  industry?: string;
+  posterUrl?: string;
   genres: string[];
   releaseYear: number;
   boxOffice: number;
@@ -12,7 +16,7 @@ export interface SeedMovieInput {
   popularity: number;
 }
 
-export const CURATED_MOVIES: readonly SeedMovieInput[] = [
+const BASE_CURATED_MOVIES: readonly SeedMovieInput[] = [
   {
     title: "Interstellar",
     genres: ["Sci-Fi", "Drama", "Adventure"],
@@ -2457,4 +2461,35 @@ export const CURATED_MOVIES: readonly SeedMovieInput[] = [
     runtimeMinutes: 117,
     popularity: 915,
   },
+];
+
+const BOLLYWOOD_TITLES = new Set(["3 Idiots", "RRR"]);
+const WORLD_CINEMA_TITLES = new Set([
+  "Parasite",
+  "Spirited Away",
+  "Princess Mononoke",
+  "My Neighbor Totoro",
+  "Howl's Moving Castle",
+  "Anatomy of a Fall",
+  "Oldboy",
+  "City of God",
+  "Amelie",
+  "Pan's Labyrinth",
+  "Your Name",
+  "Seven Samurai",
+  "The Wolf Children",
+]);
+
+export const CURATED_MOVIES: readonly SeedMovieInput[] = [
+  ...BASE_CURATED_MOVIES.map((movie) => ({
+    ...movie,
+    industry:
+      movie.industry ??
+      (BOLLYWOOD_TITLES.has(movie.title)
+        ? "Bollywood"
+        : WORLD_CINEMA_TITLES.has(movie.title)
+          ? "World Cinema"
+          : "Hollywood"),
+  })),
+  ...BOLLYWOOD_MOVIES,
 ];

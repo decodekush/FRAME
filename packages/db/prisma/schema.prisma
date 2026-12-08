@@ -14,18 +14,66 @@ datasource db {
 }
 
 model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  name           String?
+  username       String?  @unique
+  avatarUrl      String?
+  coins          Int      @default(0)
+  currentStreak  Int      @default(0)
+  maxStreak      Int      @default(0)
+  totalScore     Int      @default(0)
+  totalWins      Int      @default(0)
+  totalPlayed    Int      @default(0)
+  lastSolvedDate DateTime?
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  accounts       Account[]
+  sessions       Session[]
+  attempts       PuzzleAttempt[]
+  badges         UserBadge[]
+
+  @@index([totalScore(sort: Desc)])
+}
+
+model Account {
+  id                String   @id @default(cuid())
+  userId            String
+  provider          String   // "google" | "github"
+  providerAccountId String
+  accessToken       String?
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
   id        String   @id @default(cuid())
-  email     String   @unique
-  name      String?
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
 
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Movie {
   id              String   @id @default(cuid())
   title           String
   normalizedTitle String
+  industry        String   @default("Hollywood")
+  posterUrl       String?
   genres          String[] // e.g. ["Action", "Comedy"]
   releaseYear     Int      // e.g. 2014
   boxOffice       BigInt   // Using BigInt because some movies make over $2 billion (exceeds standard Int limit)
@@ -46,6 +94,7 @@ model Movie {
   @@index([normalizedTitle])
   @@index([popularity(sort: Desc)])
   @@index([releaseYear])
+  @@index([industry])
 }
 
 model DailyPuzzle {
@@ -63,5 +112,45 @@ model DailyPuzzle {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  attempts     PuzzleAttempt[]
+
   @@index([date])
+}
+
+model PuzzleAttempt {
+  id                String    @id @default(cuid())
+  userId            String
+  puzzleId          String
+  puzzleDate        DateTime
+  guessesUsed       Int       @default(0)
+  hintsUsed         Int       @default(0)
+  guessMovieIds     String[]
+  status            String    @default("in_progress") // "in_progress" | "won" | "lost"
+  isMissedDayUnlock Boolean   @default(false)
+  coinsEarned       Int       @default(0)
+  scoreEarned       Int       @default(0)
+  completedAt       DateTime?
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  puzzle            DailyPuzzle @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, puzzleDate])
+  @@index([userId, status])
+}
+
+model UserBadge {
+  id        String   @id @default(cuid())
+  userId    String
+  badgeCode String
+  label     String
+  category  String   // "monthly" | "milestone"
+  earnedAt  DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeCode])
+  @@index([userId])
 }

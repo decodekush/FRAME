@@ -31,6 +31,16 @@ describe("movie catalog seed dataset", () => {
     expect(interstellar).toBeDefined();
     expect(interstellar?.popularity).toBeGreaterThan(900);
 
+    const bollywoodCurated = CURATED_MOVIES.filter(
+      (m) => m.industry === "Bollywood",
+    );
+    expect(bollywoodCurated.length).toBeGreaterThanOrEqual(60);
+    expect(bollywoodCurated.some((m) => m.title === "Dangal")).toBe(true);
+    expect(
+      bollywoodCurated.some((m) => m.title === "Dilwale Dulhania Le Jayenge"),
+    ).toBe(true);
+    expect(bollywoodCurated.some((m) => m.title === "3 Idiots")).toBe(true);
+
     const minCuratedPopularity = Math.min(
       ...CURATED_MOVIES.map((m) => m.popularity),
     );

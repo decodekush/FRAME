@@ -185,6 +185,56 @@ const STUDIOS = [
   "Studio Ghibli",
 ] as const;
 
+const BOLLYWOOD_STUDIOS = [
+  "Yash Raj Films",
+  "Dharma Productions",
+  "Red Chillies Entertainment",
+  "Excel Entertainment",
+  "Maddock Films",
+  "T-Series",
+  "Bhansali Productions",
+  "Vinod Chopra Films",
+] as const;
+
+const BOLLYWOOD_DIRECTORS = [
+  "Siddharth Malhotra",
+  "Rohan Sippy",
+  "Ananya Chatterjee",
+  "Vikram Sen",
+  "Meera Nair",
+  "Kabir Bedi",
+  "Rajeshwari Iyer",
+  "Devika Kulkarni",
+] as const;
+
+const BOLLYWOOD_ACTORS = [
+  "Aarav Sharma",
+  "Diya Kapoor",
+  "Kabir Verma",
+  "Naina Chatterjee",
+  "Raghav Menon",
+  "Tara Deshmukh",
+  "Vikramaditya Rao",
+  "Ishita Sengupta",
+  "Zoya Qureshi",
+  "Siddharth Joshi",
+  "Kavya Subramanian",
+  "Arjun Malhotra",
+] as const;
+
+const BOLLYWOOD_CITIES = [
+  "Mumbai",
+  "Jaipur",
+  "Varanasi",
+  "Shimla",
+  "Udaipur",
+  "Kolkata",
+  "Delhi",
+  "Goa",
+  "Amritsar",
+  "Pune",
+] as const;
+
 const RATINGS = ["G", "PG", "PG-13", "R", "NC-17"] as const;
 
 const DIRECTORS = [
@@ -317,9 +367,21 @@ export function generateCatalogMovies(
       ] as string;
     const adj2 = ADJECTIVES[(seq * 7 + 3) % ADJECTIVES.length] as string;
 
+    const isBollywoodEntry = seq % 5 === 4;
+    const bollywoodPlace =
+      BOLLYWOOD_CITIES[
+        Math.floor(seq / ADJECTIVES.length) % BOLLYWOOD_CITIES.length
+      ] as string;
+
     const pattern = seq % 5;
     let title: string;
-    if (pattern === 0) {
+    if (isBollywoodEntry) {
+      const chapter = Math.floor(seq / (ADJECTIVES.length * 4)) + 1;
+      title =
+        chapter > 1
+          ? `${bollywoodPlace} ${noun1} ${chapter}`
+          : `${adj1} ${bollywoodPlace} ${noun1}`;
+    } else if (pattern === 0) {
       title = `The ${adj1} ${noun1}`;
     } else if (pattern === 1) {
       title = `${noun1} of ${place}`;
@@ -360,14 +422,21 @@ export function generateCatalogMovies(
 
     results.push({
       title,
+      industry: isBollywoodEntry ? "Bollywood" : "Hollywood",
       genres,
       releaseYear,
       boxOffice,
       contentRating,
       criticsScore,
-      studio: pick(STUDIOS, rng),
-      topCast: pickDistinct(ACTORS, 3, rng),
-      director: pick(DIRECTORS, rng),
+      studio: isBollywoodEntry
+        ? pick(BOLLYWOOD_STUDIOS, rng)
+        : pick(STUDIOS, rng),
+      topCast: isBollywoodEntry
+        ? pickDistinct(BOLLYWOOD_ACTORS, 3, rng)
+        : pickDistinct(ACTORS, 3, rng),
+      director: isBollywoodEntry
+        ? pick(BOLLYWOOD_DIRECTORS, rng)
+        : pick(DIRECTORS, rng),
       runtimeMinutes,
       popularity,
     });
