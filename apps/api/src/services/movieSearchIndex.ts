@@ -1,4 +1,4 @@
-import { db } from "@repo/db";
+import { db, resolveMoviePosterUrl } from "@repo/db";
 import {
   matchesSearchTokens,
   normalizeSearchQuery,
@@ -76,6 +76,8 @@ export class MovieSearchIndex {
           id: true,
           title: true,
           normalizedTitle: true,
+          industry: true,
+          posterUrl: true,
           releaseYear: true,
           director: true,
           genres: true,
@@ -85,7 +87,12 @@ export class MovieSearchIndex {
         orderBy: [{ popularity: "desc" }, { title: "asc" }],
       });
 
-      this.loadFromItems(rows);
+      this.loadFromItems(
+        rows.map((row) => ({
+          ...row,
+          posterUrl: resolveMoviePosterUrl(row.id, row.posterUrl),
+        })),
+      );
     })();
 
     try {
@@ -194,6 +201,8 @@ export class MovieSearchIndex {
         id: string;
         title: string;
         normalizedTitle: string;
+        industry: string;
+        posterUrl: string | null;
         releaseYear: number;
         director: string;
         genres: string[];
@@ -201,7 +210,7 @@ export class MovieSearchIndex {
         popularity: number;
       }>
     >`
-      SELECT id, title, "normalizedTitle", "releaseYear", director, genres, "contentRating", popularity
+      SELECT id, title, "normalizedTitle", industry, "posterUrl", "releaseYear", director, genres, "contentRating", popularity
       FROM "Movie"
       WHERE "normalizedTitle" LIKE ${containsPattern}
       ORDER BY
@@ -218,7 +227,13 @@ export class MovieSearchIndex {
     const latencyMs = Number(
       (Number(process.hrtime.bigint() - startNs) / 1_000_000).toFixed(2),
     );
-    return { results: rows, latencyMs };
+    return {
+      results: rows.map((row) => ({
+        ...row,
+        posterUrl: resolveMoviePosterUrl(row.id, row.posterUrl),
+      })),
+      latencyMs,
+    };
   }
 
   private getCandidateIndices(tokens: readonly string[]): number[] | null {

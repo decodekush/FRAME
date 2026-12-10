@@ -11,6 +11,8 @@ describe("MovieSearchIndex (10,500+ records unit & latency)", () => {
       id: `mov_${idx}`,
       title: movie.title,
       normalizedTitle: normalizeTitle(movie.title),
+      industry: movie.industry ?? "Hollywood",
+      posterUrl: `/api/v1/movies/mov_${idx}/poster`,
       releaseYear: movie.releaseYear,
       director: movie.director,
       genres: movie.genres,
@@ -19,12 +21,20 @@ describe("MovieSearchIndex (10,500+ records unit & latency)", () => {
     })),
   );
 
-  it("indexes 10,500+ records and ranks exact & iconic matches first", () => {
+  it("indexes 10,500+ records including Bollywood films and ranks exact matches first", () => {
     expect(index.catalogCount).toBeGreaterThanOrEqual(10_500);
 
     const res = index.search({ q: "interstellar", limit: 10 });
     expect(res.results[0]?.title).toBe("Interstellar");
+    expect(res.results[0]?.posterUrl).toContain("/poster");
     expect(res.latencyMs).toBeLessThan(50);
+
+    const bollywood = index.search({ q: "dangal", limit: 5 });
+    expect(bollywood.results[0]?.title).toBe("Dangal");
+    expect(bollywood.results[0]?.industry).toBe("Bollywood");
+
+    const ddlj = index.search({ q: "dilwale", limit: 5 });
+    expect(ddlj.results[0]?.title).toBe("Dilwale Dulhania Le Jayenge");
 
     const prefix = index.search({ q: "in", limit: 10 });
     const titles = prefix.results.map((r) => r.title);

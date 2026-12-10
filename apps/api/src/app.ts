@@ -29,6 +29,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(
     cors({
       origin: config.corsOrigins,
+      credentials: true,
       methods: ["GET", "POST", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Accept", "X-Request-Id"],
       exposedHeaders: [

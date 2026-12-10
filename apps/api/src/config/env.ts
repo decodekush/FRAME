@@ -20,6 +20,13 @@ export interface AppConfig {
   corsOrigins: string[];
   rateLimitWindowMs: number;
   rateLimitMaxRequests: number;
+  appBaseUrl: string;
+  sessionSecret: string;
+  googleClientId: string;
+  googleClientSecret: string;
+  githubClientId: string;
+  githubClientSecret: string;
+  allowDevAuthFallback: boolean;
 }
 
 export function loadConfig(): AppConfig {
@@ -29,12 +36,25 @@ export function loadConfig(): AppConfig {
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
+  const nodeEnv = process.env.NODE_ENV ?? "development";
 
   return {
-    nodeEnv: process.env.NODE_ENV ?? "development",
+    nodeEnv,
     port: Number.isFinite(port) && port > 0 ? port : 3001,
     corsOrigins,
     rateLimitWindowMs: 60_000,
     rateLimitMaxRequests: Number(process.env.RATE_LIMIT_MAX ?? "600"),
+    appBaseUrl: (process.env.APP_BASE_URL ?? "http://localhost:3000").replace(
+      /\/$/,
+      "",
+    ),
+    sessionSecret:
+      process.env.SESSION_SECRET ?? "frames-local-dev-session-secret-change-me",
+    googleClientId: process.env.GOOGLE_CLIENT_ID ?? "",
+    googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+    githubClientId: process.env.GITHUB_CLIENT_ID ?? "",
+    githubClientSecret: process.env.GITHUB_CLIENT_SECRET ?? "",
+    allowDevAuthFallback:
+      nodeEnv !== "production" || process.env.ALLOW_DEV_OAUTH_DEMO === "true",
   };
 }
