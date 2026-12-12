@@ -20,11 +20,13 @@ async function proxyRequest(
   const headers = new Headers();
   const accept = request.headers.get("accept");
   const contentType = request.headers.get("content-type");
+  const cookie = request.headers.get("cookie");
   const ifNoneMatch = request.headers.get("if-none-match");
   const requestId = request.headers.get("x-request-id");
 
   if (accept) headers.set("accept", accept);
   if (contentType) headers.set("content-type", contentType);
+  if (cookie) headers.set("cookie", cookie);
   if (ifNoneMatch) headers.set("if-none-match", ifNoneMatch);
   if (requestId) headers.set("x-request-id", requestId);
 
@@ -38,6 +40,7 @@ async function proxyRequest(
       method: request.method,
       headers,
       body,
+      redirect: "manual",
       cache: "no-store",
     });
 
@@ -46,6 +49,7 @@ async function proxyRequest(
       "content-type",
       "cache-control",
       "etag",
+      "location",
       "x-request-id",
       "x-response-time",
       "x-search-latency-ms",
@@ -54,12 +58,33 @@ async function proxyRequest(
       if (value) responseHeaders.set(key, value);
     }
 
+    const getSetCookie = (
+      upstream.headers as Headers & { getSetCookie?: () => string[] }
+    ).getSetCookie;
+    if (typeof getSetCookie === "function") {
+      for (const setCookieHeader of getSetCookie.call(upstream.headers)) {
+        responseHeaders.append("set-cookie", setCookieHeader);
+      }
+    } else {
+      const singleSetCookie = upstream.headers.get("set-cookie");
+      if (singleSetCookie) {
+        responseHeaders.append("set-cookie", singleSetCookie);
+      }
+    }
+
     if (upstream.status === 304) {
       return new NextResponse(null, { status: 304, headers: responseHeaders });
     }
 
-    const text = await upstream.text();
-    return new NextResponse(text, {
+    if (upstream.status >= 300 && upstream.status < 400) {
+      return new NextResponse(null, {
+        status: upstream.status,
+        headers: responseHeaders,
+      });
+    }
+
+    const payload = await upstream.arrayBuffer();
+    return new NextResponse(payload, {
       status: upstream.status,
       headers: responseHeaders,
     });

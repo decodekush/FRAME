@@ -69,7 +69,7 @@ export function ModalDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -81,16 +81,16 @@ export function ModalDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-700 bg-[#111827] p-6 shadow-2xl"
+        className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-zinc-800 bg-[#121215] p-6 shadow-2xl"
       >
-        <div className="mb-4 flex items-center justify-between gap-4 border-b border-slate-800 pb-3">
-          <h2 id={titleId} className="text-lg font-bold text-slate-50">
+        <div className="mb-4 flex items-center justify-between gap-4 border-b border-zinc-800 pb-3">
+          <h2 id={titleId} className="text-lg font-bold text-zinc-50">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
             aria-label={`Close ${title}`}
           >
             <X className="h-5 w-5" aria-hidden="true" />

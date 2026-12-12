@@ -79,12 +79,12 @@ export function TelemetryModal({
           ].map((metric) => (
             <div
               key={metric.label}
-              className="rounded-xl border border-slate-800 bg-slate-900/80 p-3"
+              className="rounded-xl border border-zinc-800 bg-zinc-900 p-3"
             >
-              <div className="text-[11px] uppercase tracking-wider text-slate-400">
+              <div className="text-[11px] uppercase tracking-wider text-zinc-400">
                 {metric.label}
               </div>
-              <div className="mt-1 font-mono text-lg font-bold text-slate-50">
+              <div className="mt-1 font-mono text-lg font-bold text-zinc-50">
                 {metric.value}
               </div>
             </div>
@@ -95,7 +95,7 @@ export function TelemetryModal({
           <button
             type="button"
             onClick={onResetTelemetry}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-800"
+            className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
           >
             Clear LRU Cache & Metrics
           </button>

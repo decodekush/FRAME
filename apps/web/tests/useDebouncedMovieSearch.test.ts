@@ -14,16 +14,21 @@ function makeSearchResponse(
     count: titles.length,
     totalMatches,
     latencyMs: 3.4,
-    results: titles.map((title, idx) => ({
-      id: `mov_${title.toLowerCase().replace(/\s+/g, "_")}_${idx}`,
-      title,
-      normalizedTitle: title.toLowerCase(),
-      releaseYear: 2010 + idx,
-      director: "Christopher Nolan",
-      genres: ["Sci-Fi", "Drama"],
-      contentRating: "PG-13",
-      popularity: 990 - idx * 5,
-    })),
+    results: titles.map((title, idx) => {
+      const id = `mov_${title.toLowerCase().replace(/\s+/g, "_")}_${idx}`;
+      return {
+        id,
+        title,
+        normalizedTitle: title.toLowerCase(),
+        industry: "Hollywood",
+        posterUrl: `/api/v1/movies/${id}/poster`,
+        releaseYear: 2010 + idx,
+        director: "Christopher Nolan",
+        genres: ["Sci-Fi", "Drama"],
+        contentRating: "PG-13",
+        popularity: 990 - idx * 5,
+      };
+    }),
   };
 }
 

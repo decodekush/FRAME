@@ -2,14 +2,34 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type {
-  DailyPuzzleSummary,
-  GuessEvaluation,
-  MovieDto,
-  MovieSearchItem,
+import {
+  MAX_GUESSES,
+  MAX_HINTS,
+  type AuthUserDto,
+  type BadgeDto,
+  type CalendarMonthResponse,
+  type DailyPuzzleSummary,
+  type GuessEvaluation,
+  type LeaderboardResponse,
+  type MovieDto,
+  type MovieSearchItem,
+  type PuzzleHint,
+  type UserDashboardResponse,
 } from "@repo/shared";
+import { ArrowLeft, Flame, KeyRound, Trophy } from "lucide-react";
 import { useDebouncedMovieSearch } from "../hooks/useDebouncedMovieSearch";
-import { fetchDailyPuzzle, submitMovieGuess } from "../lib/api-client";
+import {
+  ApiClientError,
+  fetchAuthMe,
+  fetchCalendarMonth,
+  fetchDailyPuzzle,
+  fetchLeaderboard,
+  fetchUserDashboard,
+  logoutUser,
+  requestPuzzleHint,
+  submitMovieGuess,
+  unlockMissedDayWithCoins,
+} from "../lib/api-client";
 import {
   loadPlayerStats,
   loadStoredGame,
@@ -18,338 +38,700 @@ import {
   type PlayerStatistics,
 } from "../lib/storage";
 import { ClueSummaryBar } from "./ClueSummaryBar";
-import { FramesHeader } from "./FramesHeader";
+import { FramesHeader, type FramesNavTab } from "./FramesHeader";
 import { GameOutcomeBanner } from "./GameOutcomeBanner";
 import { GuessBoard } from "./GuessBoard";
+import { HintPanel } from "./HintPanel";
 import { MovieSearchCombobox } from "./MovieSearchCombobox";
 
-const HowToPlayModal = dynamic(
-  () => import("./HowToPlayModal").then((mod) => mod.HowToPlayModal),
-  { ssr: false },
+const AuthModal = dynamic(() =>
+  import("./AuthModal").then((mod) => mod.AuthModal),
 );
-const StatsModal = dynamic(
-  () => import("./StatsModal").then((mod) => mod.StatsModal),
-  { ssr: false },
+const DashboardView = dynamic(() =>
+  import("./DashboardView").then((mod) => mod.DashboardView),
 );
-const ArchiveModal = dynamic(
-  () => import("./ArchiveModal").then((mod) => mod.ArchiveModal),
-  { ssr: false },
+const HowToPlayModal = dynamic(() =>
+  import("./HowToPlayModal").then((mod) => mod.HowToPlayModal),
 );
-const TelemetryModal = dynamic(
-  () => import("./TelemetryModal").then((mod) => mod.TelemetryModal),
-  { ssr: false },
+const LeaderboardView = dynamic(() =>
+  import("./LeaderboardView").then((mod) => mod.LeaderboardView),
 );
-
-type ActiveModal = "rules" | "stats" | "archive" | "telemetry" | null;
+const StatsModal = dynamic(() =>
+  import("./StatsModal").then((mod) => mod.StatsModal),
+);
+const TelemetryModal = dynamic(() =>
+  import("./TelemetryModal").then((mod) => mod.TelemetryModal),
+);
 
 interface FramesGameProps {
   initialPuzzle: DailyPuzzleSummary;
   todayDate: string;
 }
 
-function summarizeEvaluationAnnouncement(
-  guessNumber: number,
-  maxGuesses: number,
-  evaluation: GuessEvaluation,
-  won: boolean,
-  isGameOver: boolean,
-  answerTitle?: string,
-): string {
-  if (won) {
-    return `Congratulations! ${evaluation.movie.title} is correct. Solved in ${guessNumber} of ${maxGuesses} guesses.`;
-  }
-  const exactCount = evaluation.attributes.filter(
-    (a) => a.status === "exact",
-  ).length;
-  const closeCount = evaluation.attributes.filter(
-    (a) => a.status === "close",
-  ).length;
-
-  const base = `Guess ${guessNumber} of ${maxGuesses}: ${evaluation.movie.title}. ${exactCount} exact and ${closeCount} close attribute matches.`;
-  if (isGameOver && answerTitle) {
-    return `${base} Out of guesses. The answer was ${answerTitle}.`;
-  }
-  return base;
-}
-
 export function FramesGame({ initialPuzzle, todayDate }: FramesGameProps) {
-  const [puzzle, setPuzzle] = useState<DailyPuzzleSummary>(initialPuzzle);
+  const [activeTab, setActiveTab] = useState<FramesNavTab>("play");
+  const [activePuzzle, setActivePuzzle] =
+    useState<DailyPuzzleSummary>(initialPuzzle);
   const [evaluations, setEvaluations] = useState<GuessEvaluation[]>([]);
   const [won, setWon] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
   const [answer, setAnswer] = useState<MovieDto | undefined>(undefined);
+  const [scoreEarned, setScoreEarned] = useState(0);
+  const [coinsEarned, setCoinsEarned] = useState(0);
+  const [newlyEarnedBadges, setNewlyEarnedBadges] = useState<BadgeDto[]>([]);
+
+  const [hintsUsed, setHintsUsed] = useState(0);
+  const [revealedHints, setRevealedHints] = useState<PuzzleHint[]>([]);
+  const [isLoadingHint, setIsLoadingHint] = useState(false);
+  const [hintError, setHintError] = useState<string | null>(null);
+
+  const [stats, setStats] = useState<PlayerStatistics>(() => loadPlayerStats());
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  const [activeModal, setActiveModal] = useState<ActiveModal>(null);
-  const [stats, setStats] = useState<PlayerStatistics>(() => loadPlayerStats());
 
-  const search = useDebouncedMovieSearch({
+  // Auth, Dashboard & Leaderboard state
+  const [authUser, setAuthUser] = useState<AuthUserDto | null>(null);
+  const [oauthProviders, setOauthProviders] = useState({
+    googleConfigured: false,
+    githubConfigured: false,
+    devFallbackEnabled: true,
+  });
+  const [dashboard, setDashboard] = useState<UserDashboardResponse | null>(null);
+  const [calendar, setCalendar] = useState<CalendarMonthResponse | null>(null);
+  const [isDashboardLoading, setIsDashboardLoading] = useState(false);
+  const [isCalendarLoading, setIsCalendarLoading] = useState(false);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
+
+  const [leaderboard, setLeaderboard] = useState<LeaderboardResponse | null>(
+    null,
+  );
+  const [isLeaderboardLoading, setIsLeaderboardLoading] = useState(false);
+  const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
+
+  // Dialogs
+  const [isRulesOpen, setIsRulesOpen] = useState(false);
+  const [isStatsOpen, setIsStatsOpen] = useState(false);
+  const [isTelemetryOpen, setIsTelemetryOpen] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+
+  const applyAttemptState = useCallback(
+    (dash: UserDashboardResponse, targetDate: string) => {
+      if (dash.activeAttempt.date !== targetDate) return;
+      const attempt = dash.activeAttempt;
+      setEvaluations(attempt.evaluations);
+      setWon(attempt.status === "won");
+      setIsGameOver(attempt.status === "won" || attempt.status === "lost");
+      setAnswer(attempt.answer);
+      setHintsUsed(attempt.hintsUsed);
+      setRevealedHints(attempt.revealedHints);
+      setScoreEarned(attempt.scoreEarned);
+      setCoinsEarned(attempt.coinsEarned);
+      saveStoredGame({
+        version: 1,
+        date: targetDate,
+        puzzleNumber: activePuzzle.puzzleNumber,
+        evaluations: attempt.evaluations,
+        won: attempt.status === "won",
+        isGameOver: attempt.status === "won" || attempt.status === "lost",
+        answer: attempt.answer,
+        hintsUsed: attempt.hintsUsed,
+        revealedHints: attempt.revealedHints,
+      });
+    },
+    [activePuzzle.puzzleNumber],
+  );
+
+  const refreshDashboard = useCallback(
+    async (targetDate: string) => {
+      setIsDashboardLoading(true);
+      setDashboardError(null);
+      try {
+        const dash = await fetchUserDashboard(targetDate);
+        setDashboard(dash);
+        setCalendar((prev) =>
+          prev &&
+          (prev.year !== dash.calendar.year || prev.month !== dash.calendar.month)
+            ? prev
+            : dash.calendar,
+        );
+        setAuthUser(dash.user);
+        applyAttemptState(dash, targetDate);
+      } catch (err) {
+        if (err instanceof ApiClientError && err.status === 401) {
+          setAuthUser(null);
+          setDashboard(null);
+          return;
+        }
+        setDashboardError(
+          err instanceof Error ? err.message : "Unable to load dashboard.",
+        );
+      } finally {
+        setIsDashboardLoading(false);
+      }
+    },
+    [applyAttemptState],
+  );
+
+  // Hydrate persisted guest puzzle + optional signed-in session on mount
+  useEffect(() => {
+    let cancelled = false;
+
+    const hydrate = async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+
+      const saved = loadStoredGame(initialPuzzle.date);
+      if (saved) {
+        setEvaluations(saved.evaluations);
+        setWon(saved.won);
+        setIsGameOver(saved.isGameOver);
+        setAnswer(saved.answer);
+        setHintsUsed(saved.hintsUsed ?? 0);
+        setRevealedHints(saved.revealedHints ?? []);
+      }
+      setStats(loadPlayerStats());
+
+      try {
+        const me = await fetchAuthMe();
+        if (cancelled) return;
+        setOauthProviders(me.oauthProviders);
+        setAuthUser(me.user);
+        if (me.user) {
+          const dash = await fetchUserDashboard(initialPuzzle.date);
+          if (cancelled) return;
+          setDashboard(dash);
+          setCalendar(dash.calendar);
+          setAuthUser(dash.user);
+          applyAttemptState(dash, initialPuzzle.date);
+        }
+      } catch {
+        // Offline / mocked environment falls back cleanly to guest mode
+      }
+    };
+
+    void hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialPuzzle.date, applyAttemptState]);
+
+  const {
+    query,
+    setQuery,
+    clearSearch,
+    resetTelemetry,
+    results,
+    totalMatches,
+    isLoading: isSearching,
+    error: searchError,
+    lastSource,
+    lastLatencyMs,
+    telemetry,
+  } = useDebouncedMovieSearch({
     debounceMs: 180,
     limit: 10,
     cacheCapacity: 250,
   });
 
-  const applySavedProgressForDate = useCallback((date: string) => {
-    const saved = loadStoredGame(date);
-    if (saved) {
-      setEvaluations(saved.evaluations);
-      setWon(saved.won);
-      setIsGameOver(saved.isGameOver);
-      setAnswer(saved.answer);
-    } else {
-      setEvaluations([]);
-      setWon(false);
-      setIsGameOver(false);
-      setAnswer(undefined);
-    }
-    setSubmitError(null);
-  }, []);
-
-  // Hydrate saved progress & refresh daily puzzle summary after mount
-  useEffect(() => {
-    let active = true;
-    void Promise.resolve().then(() => {
-      if (active) {
-        applySavedProgressForDate(initialPuzzle.date);
-      }
-    });
-
-    fetchDailyPuzzle(initialPuzzle.date)
-      .then((fresh) => {
-        if (active) setPuzzle(fresh);
-      })
-      .catch(() => {
-        // Keep SSR initial puzzle if API is transiently unreachable
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [applySavedProgressForDate, initialPuzzle.date]);
-
   const guessedMovieIds = useMemo(
-    () => new Set(evaluations.map((e) => e.movie.id)),
+    () => new Set(evaluations.map((entry) => entry.movie.id)),
     [evaluations],
   );
 
+  const loadLeaderboardData = useCallback(async () => {
+    setIsLeaderboardLoading(true);
+    setLeaderboardError(null);
+    try {
+      const data = await fetchLeaderboard();
+      setLeaderboard(data);
+    } catch (err) {
+      setLeaderboardError(
+        err instanceof Error ? err.message : "Failed to load leaderboard.",
+      );
+    } finally {
+      setIsLeaderboardLoading(false);
+    }
+  }, []);
+
+  const handleSelectTab = useCallback(
+    (tab: FramesNavTab) => {
+      setActiveTab(tab);
+      if (tab === "dashboard" && authUser && !dashboard) {
+        void refreshDashboard(activePuzzle.date);
+      } else if (tab === "leaderboard") {
+        void loadLeaderboardData();
+      }
+    },
+    [authUser, dashboard, activePuzzle.date, refreshDashboard, loadLeaderboardData],
+  );
+
+  const handleRequestHint = useCallback(async () => {
+    if (isGameOver || isLoadingHint || hintsUsed >= MAX_HINTS) return;
+    setIsLoadingHint(true);
+    setHintError(null);
+    try {
+      const res = await requestPuzzleHint({
+        puzzleDate: activePuzzle.date,
+        currentHintsUsed: hintsUsed,
+      });
+      setHintsUsed(res.hintsUsed);
+      setRevealedHints(res.hints);
+      saveStoredGame({
+        version: 1,
+        date: activePuzzle.date,
+        puzzleNumber: activePuzzle.puzzleNumber,
+        evaluations,
+        won,
+        isGameOver,
+        answer,
+        hintsUsed: res.hintsUsed,
+        revealedHints: res.hints,
+      });
+      setAnnouncement(
+        `Hint ${res.hintsUsed} of ${res.maxHints} revealed for Frames #${activePuzzle.puzzleNumber}.`,
+      );
+    } catch (err) {
+      setHintError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Unable to unlock hint right now.",
+      );
+    } finally {
+      setIsLoadingHint(false);
+    }
+  }, [
+    isGameOver,
+    isLoadingHint,
+    hintsUsed,
+    activePuzzle.date,
+    activePuzzle.puzzleNumber,
+    evaluations,
+    won,
+    answer,
+  ]);
+
   const handleSelectMovie = useCallback(
     async (movie: MovieSearchItem) => {
-      if (isGameOver || isSubmitting || guessedMovieIds.has(movie.id)) {
+      if (isGameOver || isSubmitting) return;
+      if (guessedMovieIds.has(movie.id)) {
+        setSubmitError(`You have already guessed "${movie.title}".`);
         return;
       }
 
+      const nextGuessNumber = evaluations.length + 1;
       setIsSubmitting(true);
       setSubmitError(null);
 
       try {
-        const nextGuessNumber = evaluations.length + 1;
         const response = await submitMovieGuess({
+          puzzleDate: activePuzzle.date,
           movieId: movie.id,
-          puzzleDate: puzzle.date,
           guessNumber: nextGuessNumber,
         });
 
-        const nextEvaluations = [...evaluations, response.evaluation];
-        setEvaluations(nextEvaluations);
+        const updatedEvaluations = [...evaluations, response.evaluation];
+        setEvaluations(updatedEvaluations);
         setWon(response.won);
         setIsGameOver(response.isGameOver);
         if (response.answer) {
           setAnswer(response.answer);
         }
+        if (typeof response.scoreEarned === "number") {
+          setScoreEarned(response.scoreEarned);
+        }
+        if (typeof response.coinsEarned === "number") {
+          setCoinsEarned(response.coinsEarned);
+        }
+        if (response.newlyEarnedBadges) {
+          setNewlyEarnedBadges(response.newlyEarnedBadges);
+        }
+
+        if (response.userStats) {
+          const updatedUserStats = response.userStats;
+          setAuthUser((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  ...updatedUserStats,
+                }
+              : prev,
+          );
+        }
+
+        clearSearch();
 
         saveStoredGame({
           version: 1,
-          date: puzzle.date,
-          puzzleNumber: puzzle.puzzleNumber,
-          evaluations: nextEvaluations,
+          date: activePuzzle.date,
+          puzzleNumber: activePuzzle.puzzleNumber,
+          evaluations: updatedEvaluations,
           won: response.won,
           isGameOver: response.isGameOver,
           answer: response.answer,
+          hintsUsed,
+          revealedHints,
         });
 
         if (response.isGameOver) {
           const updatedStats = recordCompletedGame(
-            puzzle.date,
+            activePuzzle.date,
             response.won,
-            nextEvaluations.length,
-            puzzle.date === todayDate,
+            response.guessNumber,
+            activePuzzle.date === todayDate,
           );
           setStats(updatedStats);
+          if (authUser) {
+            void refreshDashboard(activePuzzle.date);
+          }
+          setAnnouncement(
+            response.won
+              ? `Solved Frames #${activePuzzle.puzzleNumber} in ${response.guessNumber} guesses!`
+              : `Game over. The movie was ${response.answer?.title ?? "revealed"}.`,
+          );
+        } else {
+          setAnnouncement(
+            `Guess ${response.guessNumber} of ${MAX_GUESSES}: ${movie.title} submitted.`,
+          );
         }
-
-        setAnnouncement(
-          summarizeEvaluationAnnouncement(
-            nextGuessNumber,
-            puzzle.maxGuesses,
-            response.evaluation,
-            response.won,
-            response.isGameOver,
-            response.answer?.title,
-          ),
-        );
-
-        search.clearSearch();
       } catch (err) {
-        setSubmitError(
-          err instanceof Error
+        const message =
+          err instanceof ApiClientError
             ? err.message
-            : "Could not submit your guess. Please try again.",
-        );
+            : "Could not submit your guess. Please try again.";
+        setSubmitError(message);
       } finally {
         setIsSubmitting(false);
       }
     },
     [
-      evaluations,
-      guessedMovieIds,
       isGameOver,
       isSubmitting,
-      puzzle.date,
-      puzzle.maxGuesses,
-      puzzle.puzzleNumber,
-      search,
+      guessedMovieIds,
+      evaluations,
+      activePuzzle.date,
+      activePuzzle.puzzleNumber,
+      hintsUsed,
+      revealedHints,
+      clearSearch,
       todayDate,
+      authUser,
+      refreshDashboard,
     ],
   );
 
-  const handleSelectArchiveDate = useCallback(
-    (date: string) => {
-      search.clearSearch();
-      applySavedProgressForDate(date);
-      void fetchDailyPuzzle(date)
-        .then((fresh) => setPuzzle(fresh))
-        .catch(() => {
-          // Ignore transient network error
-        });
+  const handlePlayPuzzleDate = useCallback(
+    async (targetDate: string) => {
+      setSubmitError(null);
+      setHintError(null);
+      setNewlyEarnedBadges([]);
+      clearSearch();
+      setActiveTab("play");
+
+      try {
+        const summary = await fetchDailyPuzzle(targetDate);
+        setActivePuzzle(summary);
+
+        if (authUser) {
+          await refreshDashboard(targetDate);
+        } else {
+          const saved = loadStoredGame(targetDate);
+          setEvaluations(saved?.evaluations ?? []);
+          setWon(saved?.won ?? false);
+          setIsGameOver(saved?.isGameOver ?? false);
+          setAnswer(saved?.answer);
+          setHintsUsed(saved?.hintsUsed ?? 0);
+          setRevealedHints(saved?.revealedHints ?? []);
+          setScoreEarned(0);
+          setCoinsEarned(0);
+        }
+        setAnnouncement(
+          `Loaded Frames #${summary.puzzleNumber} (${summary.date}).`,
+        );
+      } catch (err) {
+        setSubmitError(
+          err instanceof ApiClientError
+            ? err.message
+            : "Unable to open selected daily puzzle.",
+        );
+      }
     },
-    [applySavedProgressForDate, search],
+    [clearSearch, authUser, refreshDashboard],
   );
 
-  const isArchive = puzzle.date !== todayDate;
+  const handleNavigateMonth = useCallback(async (year: number, month: number) => {
+    setIsCalendarLoading(true);
+    try {
+      const nextCal = await fetchCalendarMonth(year, month);
+      setCalendar(nextCal);
+    } catch (err) {
+      setDashboardError(
+        err instanceof Error ? err.message : "Failed to load calendar month.",
+      );
+    } finally {
+      setIsCalendarLoading(false);
+    }
+  }, []);
+
+  const handleUnlockMissedDay = useCallback(
+    async (date: string) => {
+      await unlockMissedDayWithCoins(date);
+      await handlePlayPuzzleDate(date);
+    },
+    [handlePlayPuzzleDate],
+  );
+
+  const handleSignedIn = useCallback(
+    (signedInUser: AuthUserDto) => {
+      setAuthUser(signedInUser);
+      setNewlyEarnedBadges([]);
+      void refreshDashboard(activePuzzle.date);
+    },
+    [activePuzzle.date, refreshDashboard],
+  );
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await logoutUser();
+    } finally {
+      setAuthUser(null);
+      setDashboard(null);
+      setCalendar(null);
+      if (activePuzzle.date !== todayDate) {
+        void handlePlayPuzzleDate(todayDate);
+      }
+    }
+  }, [activePuzzle.date, todayDate, handlePlayPuzzleDate]);
+
+  const effectiveStreak = authUser ? authUser.currentStreak : stats.currentStreak;
+  const isPlayingUnlockedMissedDay = activePuzzle.date !== todayDate;
 
   return (
     <div className="flex min-h-screen flex-col">
       <FramesHeader
-        puzzleNumber={puzzle.puzzleNumber}
-        puzzleDate={puzzle.date}
-        isArchive={isArchive}
-        totalCatalogCount={puzzle.totalCatalogCount}
-        onOpenHowToPlay={() => setActiveModal("rules")}
-        onOpenArchive={() => setActiveModal("archive")}
-        onOpenStats={() => setActiveModal("stats")}
-        onOpenTelemetry={() => setActiveModal("telemetry")}
-        onSelectToday={() => handleSelectArchiveDate(todayDate)}
+        puzzleNumber={activePuzzle.puzzleNumber}
+        puzzleDate={activePuzzle.date}
+        catalogCount={activePuzzle.totalCatalogCount}
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        user={authUser}
+        streakCount={effectiveStreak}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onOpenRules={() => setIsRulesOpen(true)}
+        onOpenStats={() => setIsStatsOpen(true)}
+        onOpenTelemetry={() => setIsTelemetryOpen(true)}
       />
 
       <main
         id="main-content"
-        className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8"
+        tabIndex={-1}
+        className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-7 focus:outline-none sm:px-6"
       >
-        <section aria-labelledby="hero-title" className="space-y-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h1
-              id="hero-title"
-              className="text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl"
-            >
-              Daily Movie Mystery
-            </h1>
-            <p className="text-xs text-slate-400">
-              {puzzle.stats.plays > 0
-                ? `${puzzle.stats.plays} plays · ${puzzle.stats.winRate}% win rate`
-                : `8 attributes · ${puzzle.maxGuesses} guesses`}
-            </p>
-          </div>
-          <p className="max-w-2xl text-sm text-slate-300">
-            Identify today&apos;s film using Spotle-style attribute clues across
-            year, genres, box office, rating, critics score, studio, director,
-            and cast.
-          </p>
-        </section>
-
-        <section aria-label="Movie search">
-          <MovieSearchCombobox
-            query={search.query}
-            onQueryChange={search.setQuery}
-            onClear={search.clearSearch}
-            results={search.results}
-            totalMatches={search.totalMatches}
-            isLoading={search.isLoading}
-            isSubmitting={isSubmitting}
-            disabled={isGameOver}
-            error={search.error}
-            lastSource={search.lastSource}
-            lastLatencyMs={search.lastLatencyMs}
-            guessedMovieIds={guessedMovieIds}
-            onSelectMovie={(m) => void handleSelectMovie(m)}
-          />
-
-          {submitError && (
-            <div
-              role="alert"
-              className="mt-3 rounded-xl border border-rose-500/40 bg-rose-950/40 px-4 py-2.5 text-sm text-rose-200"
-            >
-              {submitError}
-            </div>
-          )}
-        </section>
-
-        {/* Screen-reader live region announcing guess outcomes */}
         <div className="sr-only" aria-live="polite" aria-atomic="true">
           {announcement}
         </div>
 
-        {isGameOver && answer && (
-          <GameOutcomeBanner
-            puzzleNumber={puzzle.puzzleNumber}
-            won={won}
-            evaluations={evaluations}
-            maxGuesses={puzzle.maxGuesses}
-            answer={answer}
-            onOpenStats={() => setActiveModal("stats")}
-            onOpenArchive={() => setActiveModal("archive")}
+        {activeTab === "play" && (
+          <>
+            {/* Editorial Title Strip */}
+            <section className="flex flex-col justify-between gap-4 border-b border-zinc-800/80 pb-5 sm:flex-row sm:items-end">
+              <div>
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-zinc-400">
+                  {isPlayingUnlockedMissedDay ? (
+                    <span className="inline-flex items-center gap-1.5 text-indigo-300">
+                      <KeyRound className="h-3 w-3" aria-hidden="true" />
+                      Unlocked Missed Day · {activePuzzle.date}
+                    </span>
+                  ) : (
+                    <span>Daily Challenge · {activePuzzle.date}</span>
+                  )}
+
+                  {isPlayingUnlockedMissedDay && (
+                    <button
+                      type="button"
+                      onClick={() => void handlePlayPuzzleDate(todayDate)}
+                      className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-semibold tracking-normal text-zinc-200 transition hover:bg-zinc-800"
+                    >
+                      <ArrowLeft className="h-2.5 w-2.5" aria-hidden="true" />
+                      Back to Today
+                    </button>
+                  )}
+                </div>
+
+                <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
+                  Daily Movie Mystery
+                </h1>
+                <p className="mt-1 text-sm text-zinc-400">
+                  Guess {isPlayingUnlockedMissedDay ? "the unlocked" : "today's"}{" "}
+                  Hollywood or Bollywood film in {activePuzzle.maxGuesses} tries.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-5 self-start sm:self-end">
+                <div className="text-left sm:text-right">
+                  <div className="text-[11px] uppercase tracking-wider text-zinc-400">
+                    Guesses
+                  </div>
+                  <div
+                    data-testid="hero-guess-counter"
+                    className="font-mono text-xl font-bold tabular-nums text-zinc-50"
+                  >
+                    {evaluations.length}/{activePuzzle.maxGuesses}
+                  </div>
+                </div>
+                <span aria-hidden="true" className="h-8 w-px bg-zinc-800" />
+                <div className="text-left sm:text-right">
+                  <div className="text-[11px] uppercase tracking-wider text-zinc-400">
+                    Streak
+                  </div>
+                  <div className="inline-flex items-center gap-1 font-mono text-xl font-bold tabular-nums text-zinc-50">
+                    <Flame
+                      className={`h-4 w-4 ${
+                        effectiveStreak > 0 ? "text-orange-400" : "text-zinc-500"
+                      }`}
+                      aria-hidden="true"
+                    />
+                    {effectiveStreak}d
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Outcome Summary when game completes */}
+            {isGameOver && answer && (
+              <GameOutcomeBanner
+                puzzleNumber={activePuzzle.puzzleNumber}
+                won={won}
+                evaluations={evaluations}
+                maxGuesses={activePuzzle.maxGuesses}
+                answer={answer}
+                scoreEarned={scoreEarned}
+                coinsEarned={coinsEarned}
+                newlyEarnedBadges={newlyEarnedBadges}
+                isAuthenticated={Boolean(authUser)}
+                onOpenStats={() => setIsStatsOpen(true)}
+                onOpenDashboard={() => handleSelectTab("dashboard")}
+                onOpenLeaderboard={() => handleSelectTab("leaderboard")}
+                onOpenAuth={() => setIsAuthOpen(true)}
+              />
+            )}
+
+            {/* Centered Focal Stage: Slim Hint Bar + Search */}
+            <div className="mx-auto w-full max-w-3xl space-y-3">
+              <HintPanel
+                hints={revealedHints}
+                hintsUsed={hintsUsed}
+                maxHints={MAX_HINTS}
+                isLoading={isLoadingHint}
+                disabled={isGameOver || isSubmitting}
+                error={hintError}
+                onRequestHint={() => void handleRequestHint()}
+              />
+
+              <MovieSearchCombobox
+                query={query}
+                onQueryChange={setQuery}
+                onClear={clearSearch}
+                results={results}
+                totalMatches={totalMatches}
+                isLoading={isSearching}
+                isSubmitting={isSubmitting}
+                disabled={isGameOver}
+                error={submitError ?? searchError}
+                lastSource={lastSource}
+                lastLatencyMs={lastLatencyMs}
+                guessedMovieIds={guessedMovieIds}
+                onSelectMovie={(movie) => void handleSelectMovie(movie)}
+              />
+            </div>
+
+            {/* Deduced Clues Tracker */}
+            <ClueSummaryBar evaluations={evaluations} />
+
+            {/* Guess Comparison Grid */}
+            <GuessBoard
+              evaluations={evaluations}
+              maxGuesses={activePuzzle.maxGuesses}
+            />
+          </>
+        )}
+
+        {activeTab === "dashboard" && (
+          <DashboardView
+            dashboard={dashboard}
+            calendar={calendar}
+            isLoading={isDashboardLoading}
+            isCalendarLoading={isCalendarLoading}
+            error={dashboardError}
+            onOpenAuth={() => setIsAuthOpen(true)}
+            onLogout={() => void handleLogout()}
+            onNavigateMonth={(year, month) =>
+              void handleNavigateMonth(year, month)
+            }
+            onUnlockMissedDay={handleUnlockMissedDay}
+            onPlayPuzzleDate={(date) => void handlePlayPuzzleDate(date)}
           />
         )}
 
-        <ClueSummaryBar evaluations={evaluations} />
-
-        <GuessBoard evaluations={evaluations} maxGuesses={puzzle.maxGuesses} />
+        {activeTab === "leaderboard" && (
+          <LeaderboardView
+            data={leaderboard}
+            currentUserId={authUser?.id ?? null}
+            isLoading={isLeaderboardLoading}
+            error={leaderboardError}
+            onRefresh={() => void loadLeaderboardData()}
+          />
+        )}
       </main>
 
-      <footer className="border-t border-slate-800/80 bg-[#0b111d] py-4 text-center text-xs text-slate-400">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
-          <span>Frames · Daily Cinema Deduction</span>
-          <span>
-            Cached searches:{" "}
-            <strong className="font-mono text-slate-200">
-              {search.telemetry.apiCallReductionPct}%
-            </strong>{" "}
-            redundant REST calls avoided
-          </span>
-        </div>
+      <footer className="border-t border-zinc-800/80 py-5 text-center text-xs text-zinc-400">
+        Frames · Daily Cinema Deduction · Press{" "}
+        <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-mono text-[11px] text-zinc-300">
+          /
+        </kbd>{" "}
+        to search ·{" "}
+        <button
+          type="button"
+          onClick={() => handleSelectTab("leaderboard")}
+          className="inline-flex items-center gap-1 font-medium text-zinc-200 hover:text-white hover:underline"
+        >
+          <Trophy className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+          Global Standings
+        </button>
       </footer>
 
-      {activeModal === "rules" && (
-        <HowToPlayModal isOpen onClose={() => setActiveModal(null)} />
-      )}
-      {activeModal === "stats" && (
-        <StatsModal isOpen onClose={() => setActiveModal(null)} stats={stats} />
-      )}
-      {activeModal === "archive" && (
-        <ArchiveModal
-          isOpen
-          onClose={() => setActiveModal(null)}
-          activeDate={puzzle.date}
-          onSelectDate={handleSelectArchiveDate}
+      {isAuthOpen && (
+        <AuthModal
+          isOpen={isAuthOpen}
+          onClose={() => setIsAuthOpen(false)}
+          oauthProviders={oauthProviders}
+          onSignedIn={handleSignedIn}
         />
       )}
-      {activeModal === "telemetry" && (
+
+      {isRulesOpen && (
+        <HowToPlayModal
+          isOpen={isRulesOpen}
+          onClose={() => setIsRulesOpen(false)}
+        />
+      )}
+
+      {isStatsOpen && (
+        <StatsModal
+          isOpen={isStatsOpen}
+          onClose={() => setIsStatsOpen(false)}
+          stats={stats}
+        />
+      )}
+
+      {isTelemetryOpen && (
         <TelemetryModal
-          isOpen
-          onClose={() => setActiveModal(null)}
-          telemetry={search.telemetry}
-          totalCatalogCount={puzzle.totalCatalogCount}
-          onResetTelemetry={search.resetTelemetry}
+          isOpen={isTelemetryOpen}
+          onClose={() => setIsTelemetryOpen(false)}
+          telemetry={telemetry}
+          totalCatalogCount={activePuzzle.totalCatalogCount}
+          onResetTelemetry={resetTelemetry}
         />
       )}
     </div>

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Check, Loader2, Search, Sparkles, X } from "lucide-react";
 import type { MovieSearchItem } from "@repo/shared";
 import type { SearchResultSource } from "../hooks/useDebouncedMovieSearch";
+import { MoviePoster } from "./MoviePoster";
 
 interface MovieSearchComboboxProps {
   query: string;
@@ -151,17 +152,17 @@ export function MovieSearchCombobox({
 
   return (
     <div ref={containerRef} className="relative w-full">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor={inputId}
-          className="text-sm font-medium text-slate-200"
+          className="text-xs font-semibold uppercase tracking-wider text-zinc-400"
         >
           Search a movie title to guess
         </label>
-        <div className="flex items-center gap-2 text-xs text-slate-400">
+        <div className="flex items-center gap-2 text-[11px] text-zinc-400">
           {sourceBadge && (
             <span
-              className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900/90 px-2.5 py-0.5 font-mono text-[11px] text-emerald-300"
+              className="inline-flex items-center gap-1 rounded-md bg-zinc-800 px-2 py-0.5 font-mono text-emerald-300"
               data-testid="search-source-badge"
             >
               <Sparkles className="h-3 w-3" aria-hidden="true" />
@@ -169,14 +170,14 @@ export function MovieSearchCombobox({
             </span>
           )}
           <span className="hidden sm:inline" id={hintId}>
-            Press <kbd className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] text-slate-200">/</kbd> to focus
+            Press <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-200">/</kbd> to focus
           </span>
         </div>
       </div>
 
       <div className="relative">
         <Search
-          className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+          className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400"
           aria-hidden="true"
         />
 
@@ -192,7 +193,7 @@ export function MovieSearchCombobox({
           placeholder={
             disabled
               ? "Puzzle complete — review your results below"
-              : "Type a movie (e.g., Interstellar, Parasite, Toy Story)..."
+              : "Search Hollywood & Bollywood (e.g., Interstellar, Dangal, 3 Idiots)..."
           }
           aria-autocomplete="list"
           aria-expanded={isOpen}
@@ -206,13 +207,13 @@ export function MovieSearchCombobox({
             onQueryChange(e.target.value);
           }}
           onKeyDown={handleKeyDown}
-          className="w-full rounded-xl border border-slate-700 bg-[#111827] py-3.5 pl-11 pr-11 text-base text-slate-50 placeholder:text-slate-400 shadow-lg transition focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30 disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full rounded-xl border border-zinc-700/80 bg-[#121215] py-3.5 pl-11 pr-11 text-[15px] text-zinc-50 placeholder:text-zinc-400 shadow-2xl shadow-black/60 transition focus:border-zinc-300 focus:ring-2 focus:ring-white/15 disabled:cursor-not-allowed disabled:opacity-60"
         />
 
         <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
           {(isLoading || isSubmitting) && (
             <Loader2
-              className="h-4 w-4 animate-spin text-amber-300"
+              className="h-4 w-4 animate-spin text-zinc-200"
               aria-label="Loading search results"
             />
           )}
@@ -223,7 +224,7 @@ export function MovieSearchCombobox({
                 onClear();
                 inputRef.current?.focus();
               }}
-              className="rounded-md p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+              className="rounded-md p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               aria-label="Clear search query"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -248,13 +249,13 @@ export function MovieSearchCombobox({
       )}
 
       {isOpen && (
-        <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-xl border border-slate-700 bg-[#111827] shadow-2xl">
+        <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-xl border border-zinc-800 bg-[#121215]/95 shadow-2xl backdrop-blur-xl">
           {results.length > 0 ? (
             <>
-              <div className="flex items-center justify-between border-b border-slate-800 px-3.5 py-2 text-xs text-slate-400">
+              <div className="flex items-center justify-between border-b border-zinc-800 px-3.5 py-2 text-[11px] text-zinc-400">
                 <span>
                   Showing {results.length} of{" "}
-                  <strong className="font-semibold text-slate-200">
+                  <strong className="font-semibold text-zinc-200">
                     {totalMatches.toLocaleString()}
                   </strong>{" "}
                   matches
@@ -265,7 +266,7 @@ export function MovieSearchCombobox({
                 id={listboxId}
                 role="listbox"
                 aria-label="Matching movies"
-                className="max-h-72 divide-y divide-slate-800/70 overflow-y-auto"
+                className="max-h-72 divide-y divide-zinc-800/80 overflow-y-auto"
               >
                 {results.map((movie, index) => {
                   const isSelected = index === safeActiveIndex;
@@ -285,34 +286,49 @@ export function MovieSearchCombobox({
                       }}
                       className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition ${
                         alreadyGuessed
-                          ? "cursor-not-allowed bg-slate-900/60 opacity-55"
+                          ? "cursor-not-allowed bg-zinc-900/60 opacity-55"
                           : isSelected
-                            ? "bg-amber-400/15 text-slate-50"
-                            : "text-slate-200 hover:bg-slate-800/70"
+                            ? "bg-zinc-800 text-white"
+                            : "text-zinc-200 hover:bg-zinc-900"
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate font-semibold text-slate-50">
-                            {movie.title}
-                          </span>
-                          <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-300">
-                            {movie.releaseYear}
-                          </span>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <MoviePoster
+                          movieId={movie.id}
+                          title={movie.title}
+                          posterUrl={movie.posterUrl}
+                          industry={movie.industry}
+                          size="xs"
+                          decorative
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate font-semibold text-zinc-50">
+                              {movie.title}
+                            </span>
+                            <span className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-xs text-zinc-300">
+                              {movie.releaseYear}
+                            </span>
+                            {movie.industry === "Bollywood" && (
+                              <span className="shrink-0 rounded border border-rose-500/30 bg-rose-500/12 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-200">
+                                Bollywood
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 truncate text-xs text-zinc-400">
+                            {movie.director} · {movie.genres.slice(0, 3).join(", ")} ·{" "}
+                            {movie.contentRating}
+                          </p>
                         </div>
-                        <p className="mt-0.5 truncate text-xs text-slate-400">
-                          {movie.director} · {movie.genres.slice(0, 3).join(", ")} ·{" "}
-                          {movie.contentRating}
-                        </p>
                       </div>
 
                       {alreadyGuessed ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-xs font-medium text-slate-300">
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-700 bg-zinc-800 px-2.5 py-0.5 text-xs font-medium text-zinc-300">
                           <Check className="h-3 w-3" aria-hidden="true" />
                           Guessed
                         </span>
                       ) : (
-                        <span className="shrink-0 text-xs font-medium text-amber-300">
+                        <span className="shrink-0 text-xs font-medium text-zinc-300">
                           Select
                         </span>
                       )}
@@ -326,7 +342,7 @@ export function MovieSearchCombobox({
               id={listboxId}
               role="listbox"
               aria-label="Matching movies"
-              className="px-4 py-6 text-center text-sm text-slate-400"
+              className="px-4 py-6 text-center text-sm text-zinc-400"
             >
               No matching movies found for &ldquo;{trimmed}&rdquo;.
             </div>

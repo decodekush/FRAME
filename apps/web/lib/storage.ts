@@ -1,4 +1,9 @@
-import { MAX_GUESSES, type GuessEvaluation, type MovieDto } from "@repo/shared";
+import {
+  MAX_GUESSES,
+  type GuessEvaluation,
+  type MovieDto,
+  type PuzzleHint,
+} from "@repo/shared";
 
 export interface StoredGameState {
   version: 1;
@@ -8,6 +13,8 @@ export interface StoredGameState {
   won: boolean;
   isGameOver: boolean;
   answer?: MovieDto;
+  hintsUsed?: number;
+  revealedHints?: PuzzleHint[];
 }
 
 export interface PlayerStatistics {

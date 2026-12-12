@@ -98,22 +98,22 @@ export function ClueSummaryBar({ evaluations }: ClueSummaryBarProps) {
   return (
     <section
       aria-label="Deduced clues summary"
-      className="rounded-xl border border-slate-800 bg-[#111827]/80 p-3.5"
+      className="rounded-xl border border-zinc-800 bg-[#121215] px-4 py-3"
     >
-      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-        Deduced Target Clues
-      </h2>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          Known Clues
+        </span>
         {chips.map((chip) => (
           <span
             key={chip.label}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs ring-1 ring-inset ${
               chip.confirmed
-                ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100"
-                : "border-amber-400/40 bg-amber-500/10 text-amber-100"
+                ? "bg-emerald-500/15 text-emerald-100 ring-emerald-500/35"
+                : "bg-amber-500/12 text-amber-100 ring-amber-400/30"
             }`}
           >
-            <span className="font-semibold text-slate-300">{chip.label}:</span>
+            <span className="font-semibold text-zinc-300">{chip.label}:</span>
             <span className="font-medium">{chip.value}</span>
           </span>
         ))}

@@ -1,13 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { BarChart3, Check, Copy, Film, Share2, Trophy } from "lucide-react";
+import {
+  Award,
+  BarChart3,
+  Calendar,
+  Check,
+  Coins,
+  Film,
+  Share2,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
 import {
   formatBoxOffice,
   generateShareGrid,
+  type BadgeDto,
   type GuessEvaluation,
   type MovieDto,
 } from "@repo/shared";
+import { MoviePoster } from "./MoviePoster";
 
 interface GameOutcomeBannerProps {
   puzzleNumber: number;
@@ -15,8 +27,14 @@ interface GameOutcomeBannerProps {
   evaluations: readonly GuessEvaluation[];
   maxGuesses: number;
   answer: MovieDto;
+  scoreEarned?: number;
+  coinsEarned?: number;
+  newlyEarnedBadges?: BadgeDto[];
+  isAuthenticated?: boolean;
   onOpenStats: () => void;
-  onOpenArchive: () => void;
+  onOpenDashboard: () => void;
+  onOpenLeaderboard: () => void;
+  onOpenAuth?: () => void;
 }
 
 export function GameOutcomeBanner({
@@ -25,8 +43,14 @@ export function GameOutcomeBanner({
   evaluations,
   maxGuesses,
   answer,
+  scoreEarned = 0,
+  coinsEarned = 0,
+  newlyEarnedBadges = [],
+  isAuthenticated = false,
   onOpenStats,
-  onOpenArchive,
+  onOpenDashboard,
+  onOpenLeaderboard,
+  onOpenAuth,
 }: GameOutcomeBannerProps) {
   const [copied, setCopied] = useState(false);
 
@@ -51,83 +75,135 @@ export function GameOutcomeBanner({
   return (
     <section
       aria-labelledby="outcome-heading"
-      className={`rounded-2xl border p-5 shadow-xl ${
-        won
-          ? "border-emerald-400/50 bg-emerald-950/30"
-          : "border-rose-400/40 bg-rose-950/20"
+      className={`rounded-2xl border bg-[#121215] p-5 shadow-xl ${
+        won ? "border-emerald-500/40" : "border-rose-500/35"
       }`}
     >
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/80 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-amber-300">
-            {won ? (
-              <>
-                <Trophy className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-                Solved in {evaluations.length}/{maxGuesses}
-              </>
-            ) : (
-              <>
-                <Film className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
-                Out of guesses ({maxGuesses}/{maxGuesses})
-              </>
+      <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+          <MoviePoster
+            movieId={answer.id}
+            title={answer.title}
+            posterUrl={answer.posterUrl}
+            industry={answer.industry}
+            size="lg"
+            priority
+          />
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-zinc-100">
+                {won ? (
+                  <>
+                    <Trophy className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                    Solved in {evaluations.length}/{maxGuesses}
+                  </>
+                ) : (
+                  <>
+                    <Film className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                    Out of guesses ({maxGuesses}/{maxGuesses})
+                  </>
+                )}
+              </div>
+
+              {answer.industry && (
+                <span className="rounded-full border border-zinc-700 bg-zinc-800 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-200">
+                  {answer.industry}
+                </span>
+              )}
+
+              {won && (coinsEarned > 0 || scoreEarned > 0) && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-3 py-0.5 text-xs font-semibold text-emerald-200">
+                  <Coins className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                  +{coinsEarned} coins · +{scoreEarned} pts
+                </span>
+              )}
+            </div>
+
+            <h2
+              id="outcome-heading"
+              className="text-xl font-bold text-zinc-50 sm:text-2xl"
+            >
+              {won ? "Curtain Call — You Nailed It!" : "The Credits Roll..."}
+            </h2>
+
+            <p className="text-sm text-zinc-300">
+              The film for Frames #{puzzleNumber} was{" "}
+              <strong className="font-bold text-white">
+                {answer.title} ({answer.releaseYear})
+              </strong>
+            </p>
+
+            {won && !isAuthenticated && onOpenAuth && (
+              <div className="rounded-xl border border-zinc-700 bg-zinc-900/90 px-3 py-2 text-xs text-zinc-200">
+                <Sparkles className="mr-1 inline h-3.5 w-3.5 text-zinc-300" aria-hidden="true" />
+                Sign in with Google or GitHub to bank +10 coins, extend your daily
+                streak, and rank on the leaderboard.{" "}
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="font-semibold text-white underline hover:text-zinc-200"
+                >
+                  Sign In
+                </button>
+              </div>
             )}
-          </div>
 
-          <h2
-            id="outcome-heading"
-            className="text-xl font-bold text-slate-50 sm:text-2xl"
-          >
-            {won ? "Curtain Call — You Nailed It!" : "The Credits Roll..."}
-          </h2>
+            {newlyEarnedBadges.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {newlyEarnedBadges.map((badge) => (
+                  <span
+                    key={badge.badgeCode}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-200"
+                  >
+                    <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                    Badge Unlocked: {badge.label}
+                  </span>
+                ))}
+              </div>
+            )}
 
-          <p className="text-sm text-slate-300">
-            The film for Frames #{puzzleNumber} was{" "}
-            <strong className="font-bold text-amber-300">
-              {answer.title} ({answer.releaseYear})
-            </strong>
-          </p>
-
-          <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs text-slate-300 sm:grid-cols-3">
+            <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs text-zinc-300 sm:grid-cols-3">
             <div>
-              <dt className="text-slate-400">Director</dt>
-              <dd className="font-semibold text-slate-100">{answer.director}</dd>
+              <dt className="text-zinc-400">Director</dt>
+              <dd className="font-semibold text-zinc-100">{answer.director}</dd>
             </div>
             <div>
-              <dt className="text-slate-400">Studio</dt>
-              <dd className="font-semibold text-slate-100">{answer.studio}</dd>
+              <dt className="text-zinc-400">Studio</dt>
+              <dd className="font-semibold text-zinc-100">{answer.studio}</dd>
             </div>
             <div>
-              <dt className="text-slate-400">Box Office</dt>
-              <dd className="font-semibold text-slate-100">
+              <dt className="text-zinc-400">Box Office</dt>
+              <dd className="font-semibold text-zinc-100">
                 {formatBoxOffice(answer.boxOffice)}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-400">Genres</dt>
-              <dd className="font-semibold text-slate-100">
+              <dt className="text-zinc-400">Genres</dt>
+              <dd className="font-semibold text-zinc-100">
                 {answer.genres.join(", ")}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-400">Score / Rating</dt>
-              <dd className="font-semibold text-slate-100">
+              <dt className="text-zinc-400">Score / Rating</dt>
+              <dd className="font-semibold text-zinc-100">
                 {answer.criticsScore.toFixed(1)} · {answer.contentRating}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-400">Top Cast</dt>
-              <dd className="font-semibold text-slate-100">
+              <dt className="text-zinc-400">Top Cast</dt>
+              <dd className="font-semibold text-zinc-100">
                 {answer.topCast.join(", ")}
               </dd>
             </div>
           </dl>
+          </div>
         </div>
 
         <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col">
           <button
             type="button"
             onClick={() => void handleCopyShare()}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow transition hover:bg-amber-300"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-zinc-950 shadow transition hover:bg-zinc-200"
           >
             {copied ? (
               <>
@@ -144,20 +220,29 @@ export function GameOutcomeBanner({
 
           <button
             type="button"
-            onClick={onOpenStats}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-100 transition hover:bg-slate-800"
+            onClick={onOpenDashboard}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-100 transition hover:bg-zinc-800"
           >
-            <BarChart3 className="h-4 w-4 text-emerald-300" aria-hidden="true" />
-            Statistics
+            <Calendar className="h-4 w-4 text-zinc-300" aria-hidden="true" />
+            Calendar &amp; Badges
           </button>
 
           <button
             type="button"
-            onClick={onOpenArchive}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-100 transition hover:bg-slate-800"
+            onClick={onOpenLeaderboard}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-100 transition hover:bg-zinc-800"
           >
-            <Copy className="h-4 w-4 text-sky-300" aria-hidden="true" />
-            Play Archive
+            <Trophy className="h-4 w-4 text-zinc-300" aria-hidden="true" />
+            Leaderboard
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenStats}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-100 transition hover:bg-zinc-800"
+          >
+            <BarChart3 className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+            Statistics
           </button>
         </div>
       </div>

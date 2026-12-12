@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#090d16",
+  themeColor: "#0a0a0c",
   width: "device-width",
   initialScale: 1,
 };
@@ -39,10 +39,10 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
-      <body className="min-h-screen bg-[#090d16] text-slate-50 antialiased selection:bg-amber-400 selection:text-slate-950">
+      <body className="min-h-screen bg-[#0a0a0c] text-zinc-50 antialiased selection:bg-zinc-100 selection:text-zinc-950">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-amber-400 focus:px-4 focus:py-2 focus:font-semibold focus:text-slate-950 focus:shadow-lg"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-zinc-950 focus:shadow-lg"
         >
           Skip to main game
         </a>

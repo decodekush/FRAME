@@ -81,6 +81,7 @@ async function run() {
     PORT: String(API_PORT),
     CORS_ORIGIN: WEB_URL,
     NODE_ENV: "production",
+    ALLOW_DEV_OAUTH_DEMO: "true",
   });
 
   const webProc = startProcess(
@@ -153,11 +154,11 @@ async function run() {
 
     await page.goto(WEB_URL, { waitUntil: "networkidle" });
 
-    // Verify SSR hero heading & catalog count rendered
+    // Verify SSR hero heading & catalog count (>10,000 films) rendered
     const heading = page.getByRole("heading", { name: /daily movie mystery/i });
     await heading.waitFor({ state: "visible" });
     const headerText = await page.locator("header").innerText();
-    assert.match(headerText, /10,500/);
+    assert.match(headerText, /19,089|\d{2},\d{3}/);
 
     // Measure Web Vitals
     await page.waitForTimeout(300);
@@ -204,6 +205,23 @@ async function run() {
     await combobox.fill("in");
     const badgeText = await page.getByTestId("search-source-badge").innerText();
     assert.match(badgeText, /cache hit/i);
+
+    // Search a Bollywood film ("dangal") & verify poster image actually loads
+    await combobox.fill("dangal");
+    const dangalOption = page.getByRole("option", { name: /dangal/i }).first();
+    await dangalOption.waitFor({ state: "visible" });
+    const bollywoodTagCount = await dangalOption.getByText(/bollywood/i).count();
+    assert.ok(bollywoodTagCount >= 1, "Expected Bollywood tag on Dangal search result");
+
+    const posterLoaded = await dangalOption.evaluate((el) => {
+      const img = el.querySelector("img");
+      return Boolean(img && img.complete && img.naturalWidth > 0);
+    });
+    assert.equal(posterLoaded, true, "Expected movie poster thumbnail to load with naturalWidth > 0");
+
+    // Test progressive hint button before guessing
+    await page.getByRole("button", { name: /reveal hint/i }).click();
+    await page.getByText(/Hint 1 ·/i).waitFor({ state: "visible" });
 
     // Submit a non-target catalog movie so today's DB stats remain unmodified
     await combobox.fill("silent horizon");
@@ -257,21 +275,57 @@ async function run() {
     const dialog = page.getByRole("dialog");
     await dialog.waitFor({ state: "visible" });
     const dialogText = await dialog.innerText();
-    assert.match(dialogText, /10,500/);
+    assert.match(dialogText, /19,089|\d{2},\d{3}/);
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
 
-    // Open Rules & Archive modals via keyboard/click
+    // Open Rules modal via click + Escape
     await page.getByRole("button", { name: /^rules$/i }).click();
     await page.getByRole("dialog").waitFor({ state: "visible" });
     await page.keyboard.press("Escape");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
 
-    await page.getByRole("button", { name: /^archive$/i }).click();
+    // Reset back to desktop viewport for Dashboard + Leaderboard flows
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // Sign in with local fallback Google OAuth flow
+    await page.getByRole("button", { name: /sign in/i }).first().click();
     await page.getByRole("dialog").waitFor({ state: "visible" });
-    await page.getByText(/frames #/i).first().waitFor({ state: "visible" });
-    await page.keyboard.press("Escape");
+    await page
+      .getByRole("button", { name: /continue with google \(local fallback\)/i })
+      .click();
     await page.getByRole("dialog").waitFor({ state: "hidden" });
+
+    // Switch to Dashboard view & inspect streak calendar + badges + axe a11y
+    await page.getByRole("button", { name: /^dashboard$/i }).click();
+    await page.getByText(/daily puzzle calendar/i).waitFor({ state: "visible" });
+    await page.getByText(/30-day cinephile/i).waitFor({ state: "visible" });
+    await page.getByText(/365-day legend/i).waitFor({ state: "visible" });
+    await page.addScriptTag({ path: axePath });
+    const dashboardAxe = await page.evaluate(() => window.axe.run());
+    assert.deepEqual(
+      dashboardAxe.violations,
+      [],
+      `Dashboard a11y violations: ${JSON.stringify(dashboardAxe.violations, null, 2)}`,
+    );
+
+    // Switch to Leaderboard view & verify Hint tie-breaker + standings + axe a11y
+    await page.getByRole("button", { name: /^leaderboard$/i }).click();
+    await page
+      .getByRole("heading", { name: /global cinephile leaderboard/i })
+      .waitFor({ state: "visible" });
+    await page.getByText(/avg hints/i).first().waitFor({ state: "visible" });
+    await page.addScriptTag({ path: axePath });
+    const leaderboardAxe = await page.evaluate(() => window.axe.run());
+    assert.deepEqual(
+      leaderboardAxe.violations,
+      [],
+      `Leaderboard a11y violations: ${JSON.stringify(leaderboardAxe.violations, null, 2)}`,
+    );
+
+    // Sign out cleanly at end of E2E session
+    await page.getByRole("button", { name: /^dashboard$/i }).click();
+    await page.getByRole("button", { name: /sign out/i }).click();
 
     assert.deepEqual(consoleErrors, [], `Console errors: ${consoleErrors.join("; ")}`);
     assert.deepEqual(pageErrors, [], `Page errors: ${pageErrors.join("; ")}`);

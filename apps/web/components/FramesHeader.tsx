@@ -1,121 +1,189 @@
 "use client";
 
-import { BarChart3, Calendar, Gauge, HelpCircle } from "lucide-react";
+import type { AuthUserDto } from "@repo/shared";
+import {
+  Activity,
+  BarChart3,
+  Calendar,
+  Clapperboard,
+  Coins,
+  Film,
+  Flame,
+  HelpCircle,
+  LogIn,
+  Trophy,
+} from "lucide-react";
+
+export type FramesNavTab = "play" | "dashboard" | "leaderboard";
 
 interface FramesHeaderProps {
   puzzleNumber: number;
   puzzleDate: string;
-  isArchive: boolean;
-  totalCatalogCount: number;
-  onOpenHowToPlay: () => void;
-  onOpenArchive: () => void;
+  catalogCount: number;
+  activeTab: FramesNavTab;
+  onSelectTab: (tab: FramesNavTab) => void;
+  user: AuthUserDto | null;
+  streakCount: number;
+  onOpenAuth: () => void;
+  onOpenRules: () => void;
   onOpenStats: () => void;
   onOpenTelemetry: () => void;
-  onSelectToday?: () => void;
 }
 
 export function FramesHeader({
   puzzleNumber,
   puzzleDate,
-  isArchive,
-  totalCatalogCount,
-  onOpenHowToPlay,
-  onOpenArchive,
+  catalogCount,
+  activeTab,
+  onSelectTab,
+  user,
+  streakCount,
+  onOpenAuth,
+  onOpenRules,
   onOpenStats,
   onOpenTelemetry,
-  onSelectToday,
 }: FramesHeaderProps) {
+  const navItems: Array<{
+    id: FramesNavTab;
+    label: string;
+    icon: typeof Film;
+  }> = [
+    { id: "play", label: "Play", icon: Film },
+    { id: "dashboard", label: "Dashboard", icon: Calendar },
+    { id: "leaderboard", label: "Leaderboard", icon: Trophy },
+  ];
+
   return (
-    <header className="border-b border-slate-800/80 bg-[#0b111d]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-        <div className="flex items-center gap-3">
-          <div
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-400/10 text-amber-300 shadow-inner"
-            aria-hidden="true"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <path d="M7 4v16" />
-              <path d="M17 4v16" />
-              <path d="M3 9h4" />
-              <path d="M3 15h4" />
-              <path d="M17 9h4" />
-              <path d="M17 15h4" />
-            </svg>
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-lg font-bold tracking-tight text-slate-50 sm:text-xl">
+    <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-[#0a0a0c]/90 backdrop-blur-xl">
+      <div className="mx-auto max-w-5xl px-4 py-2.5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {/* Brand Identity */}
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-700/80 bg-zinc-900">
+              <Clapperboard className="h-4 w-4 text-zinc-100" aria-hidden="true" />
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-base font-extrabold tracking-tight text-zinc-50">
                 FRAMES
               </span>
-              <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 font-mono text-xs font-semibold text-amber-300">
+              <span className="rounded bg-zinc-800/80 px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-300">
                 #{puzzleNumber}
               </span>
-              {isArchive && onSelectToday && (
-                <button
-                  type="button"
-                  onClick={onSelectToday}
-                  className="rounded-full border border-sky-400/40 bg-sky-400/10 px-2.5 py-0.5 text-xs font-medium text-sky-200 transition hover:bg-sky-400/20"
-                >
-                  Return to Today
-                </button>
-              )}
+              <span
+                className="hidden font-mono text-[11px] text-zinc-400 lg:inline"
+                title={`Daily puzzle ${puzzleDate}`}
+              >
+                · {catalogCount.toLocaleString()} films
+              </span>
             </div>
-            <p className="text-xs text-slate-400">
-              {puzzleDate} · {totalCatalogCount.toLocaleString()} indexed films
-            </p>
+          </div>
+
+          {/* Segmented Primary Tabs */}
+          <nav
+            aria-label="Primary navigation"
+            className="order-3 flex w-full items-center justify-center gap-0.5 rounded-xl border border-zinc-800 bg-zinc-900/70 p-0.5 sm:order-2 sm:w-auto"
+          >
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectTab(item.id)}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:flex-initial ${
+                    isActive
+                      ? "bg-white text-zinc-950 shadow-sm"
+                      : "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Compact Status & Actions */}
+          <div className="order-2 flex items-center gap-1 sm:order-3">
+            <div
+              title="Current daily streak"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-mono text-xs font-semibold text-zinc-200"
+            >
+              <Flame
+                className={`h-3.5 w-3.5 ${
+                  streakCount > 0 ? "text-orange-400" : "text-zinc-500"
+                }`}
+                aria-hidden="true"
+              />
+              <span className="tabular-nums">{streakCount}d</span>
+            </div>
+
+            {user && (
+              <button
+                type="button"
+                onClick={() => onSelectTab("dashboard")}
+                title="Cinema coins"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-mono text-xs font-semibold text-zinc-200 transition hover:bg-zinc-800/60"
+              >
+                <Coins className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                <span className="tabular-nums">{user.coins}</span>
+              </button>
+            )}
+
+            <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-zinc-800" />
+
+            <button
+              type="button"
+              onClick={onOpenRules}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800/60 hover:text-white"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Rules</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenStats}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800/60 hover:text-white"
+            >
+              <BarChart3 className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Stats</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenTelemetry}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800/60 hover:text-white"
+            >
+              <Activity className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Cache</span>
+            </button>
+
+            {user ? (
+              <button
+                type="button"
+                onClick={() => onSelectTab("dashboard")}
+                className="ml-1 inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-zinc-100 transition hover:bg-zinc-800"
+              >
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-400 text-[10px] font-bold text-zinc-950">
+                  {user.name.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="max-w-[84px] truncate">{user.name}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="ml-1 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sign In</span>
+              </button>
+            )}
           </div>
         </div>
-
-        <nav aria-label="Game controls" className="flex items-center gap-1.5 sm:gap-2">
-          <button
-            type="button"
-            onClick={onOpenHowToPlay}
-            title="How to play Frames"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 sm:px-3 sm:text-sm"
-          >
-            <HelpCircle className="h-4 w-4 text-amber-300" aria-hidden="true" />
-            <span className="sr-only sm:not-sr-only">Rules</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenArchive}
-            title="Browse puzzle archive"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 sm:px-3 sm:text-sm"
-          >
-            <Calendar className="h-4 w-4 text-sky-300" aria-hidden="true" />
-            <span className="sr-only sm:not-sr-only">Archive</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenStats}
-            title="View player statistics"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 sm:px-3 sm:text-sm"
-          >
-            <BarChart3 className="h-4 w-4 text-emerald-300" aria-hidden="true" />
-            <span className="sr-only sm:not-sr-only">Stats</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenTelemetry}
-            title="View search cache and latency telemetry"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 sm:px-3 sm:text-sm"
-          >
-            <Gauge className="h-4 w-4 text-violet-300" aria-hidden="true" />
-            <span className="sr-only md:not-sr-only">Cache</span>
-          </button>
-        </nav>
       </div>
     </header>
   );

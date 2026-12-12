@@ -1,6 +1,7 @@
 "use client";
 
 import type { AttributeComparison, GuessEvaluation } from "@repo/shared";
+import { MoviePoster } from "./MoviePoster";
 
 interface GuessBoardProps {
   evaluations: readonly GuessEvaluation[];
@@ -31,7 +32,7 @@ function getStatusPresentation(attr: AttributeComparison): StatusPresentation {
   if (attr.status === "exact") {
     return {
       containerClass:
-        "border-emerald-400/60 bg-emerald-500/20 text-emerald-50",
+        "bg-emerald-500/15 ring-1 ring-inset ring-emerald-500/35 text-emerald-100",
       badgeText: "Exact",
       symbol: "✓",
       srDescription: `${attr.label}: ${attr.displayValue}, exact match`,
@@ -46,7 +47,8 @@ function getStatusPresentation(attr: AttributeComparison): StatusPresentation {
         ? `${attr.matchedItems.length} match`
         : "Close";
     return {
-      containerClass: "border-amber-400/60 bg-amber-500/20 text-amber-50",
+      containerClass:
+        "bg-amber-500/12 ring-1 ring-inset ring-amber-400/30 text-amber-100",
       badgeText,
       symbol,
       srDescription: `${attr.label}: ${attr.displayValue}, close match. ${directionWord || attr.detail || ""}`.trim(),
@@ -56,7 +58,7 @@ function getStatusPresentation(attr: AttributeComparison): StatusPresentation {
   const symbol = directionArrow || "✕";
   const badgeText = directionArrow ? `Miss ${directionArrow}` : "Miss";
   return {
-    containerClass: "border-slate-700/80 bg-slate-800/80 text-slate-200",
+    containerClass: "bg-zinc-900/90 ring-1 ring-inset ring-zinc-800 text-zinc-200",
     badgeText,
     symbol,
     srDescription: `${attr.label}: ${attr.displayValue}, miss. ${directionWord}`.trim(),
@@ -80,38 +82,38 @@ export function GuessBoard({ evaluations, maxGuesses }: GuessBoardProps) {
   const remaining = Math.max(0, maxGuesses - evaluations.length);
 
   return (
-    <section aria-labelledby="guess-board-heading" className="space-y-4">
+    <section aria-labelledby="guess-board-heading" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2
           id="guess-board-heading"
-          className="text-sm font-semibold uppercase tracking-wider text-slate-300"
+          className="text-xs font-semibold uppercase tracking-wider text-zinc-400"
         >
-          Attribute Comparison Grid
+          Attribute Comparison
         </h2>
-        <div className="flex items-center gap-3 text-xs text-slate-300">
+        <div className="flex items-center gap-3 text-[11px] text-zinc-300">
           <span className="inline-flex items-center gap-1.5">
             <span
-              className="inline-block h-3 w-3 rounded-sm border border-emerald-400/70 bg-emerald-500/40"
+              className="inline-block h-2.5 w-2.5 rounded-sm bg-emerald-400/80"
               aria-hidden="true"
             />
             Exact
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span
-              className="inline-block h-3 w-3 rounded-sm border border-amber-400/70 bg-amber-500/40"
+              className="inline-block h-2.5 w-2.5 rounded-sm bg-amber-400/80"
               aria-hidden="true"
             />
-            Close / Partial
+            Close
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span
-              className="inline-block h-3 w-3 rounded-sm border border-slate-600 bg-slate-800"
+              className="inline-block h-2.5 w-2.5 rounded-sm bg-zinc-600"
               aria-hidden="true"
             />
             Miss
           </span>
           <span
-            className="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-0.5 font-mono text-amber-300"
+            className="rounded-md bg-zinc-800/80 px-2 py-0.5 font-mono font-semibold tabular-nums text-zinc-100"
             data-testid="guess-counter"
           >
             {evaluations.length}/{maxGuesses}
@@ -119,7 +121,7 @@ export function GuessBoard({ evaluations, maxGuesses }: GuessBoardProps) {
         </div>
       </div>
 
-      {/* Guess progress dots */}
+      {/* Slim 10-guess progress strip */}
       <div
         role="progressbar"
         aria-label="Guess progress"
@@ -127,67 +129,90 @@ export function GuessBoard({ evaluations, maxGuesses }: GuessBoardProps) {
         aria-valuemax={maxGuesses}
         aria-valuenow={evaluations.length}
         aria-valuetext={`${evaluations.length} of ${maxGuesses} guesses used, ${remaining} remaining`}
-        className="grid grid-cols-10 gap-1.5"
+        className="grid grid-cols-10 gap-1"
       >
         {Array.from({ length: maxGuesses }).map((_, idx) => {
           const item = evaluations[idx];
-          let barClass = "bg-slate-800 border-slate-700/80";
+          let barClass = "bg-zinc-800";
           if (item?.isCorrect) {
-            barClass = "bg-emerald-500 border-emerald-400";
+            barClass = "bg-emerald-400";
           } else if (item) {
-            barClass = "bg-amber-500/80 border-amber-400";
+            barClass = "bg-amber-400/80";
           }
           return (
             <div
               key={idx}
-              className={`h-2 rounded-full border transition-colors ${barClass}`}
+              className={`h-1.5 rounded-full transition-colors ${barClass}`}
             />
           );
         })}
       </div>
 
       {evaluations.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-700/80 bg-[#111827]/60 px-6 py-10 text-center">
-          <p className="text-base font-medium text-slate-200">
-            Make your first guess to uncover clues
-          </p>
-          <p className="mt-1.5 text-sm text-slate-400">
-            Each movie reveals 8 attributes: release year, genres, box office,
-            rating, critics score, studio, director, and top cast.
-          </p>
+        <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-[#121215]">
+          <div className="hidden grid-cols-9 border-b border-zinc-800 bg-zinc-900/50 px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 md:grid">
+            {COLUMN_HEADERS.map((col) => (
+              <span key={col}>{col}</span>
+            ))}
+          </div>
+          <div className="px-6 py-10 text-center">
+            <p className="text-sm font-medium text-zinc-200">
+              Start guessing to uncover 8 cinema clues per turn
+            </p>
+            <p className="mt-1 text-xs text-zinc-400">
+              Year · Genres · Box Office · Rating · Score · Studio · Director · Top Cast
+            </p>
+          </div>
         </div>
       ) : (
         <>
           {/* Desktop / Tablet semantic table */}
-          <div className="hidden overflow-x-auto rounded-2xl border border-slate-800 bg-[#0e1422] shadow-xl md:block">
+          <div className="hidden overflow-x-auto rounded-2xl border border-zinc-800 bg-[#121215] shadow-2xl md:block">
             <table className="w-full border-collapse text-left text-xs">
               <caption className="sr-only">
                 Guessed movies compared against today&apos;s secret film
               </caption>
               <thead>
-                <tr className="border-b border-slate-800 bg-slate-900/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <tr className="border-b border-zinc-800 bg-zinc-900/60 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                   {COLUMN_HEADERS.map((col) => (
-                    <th key={col} scope="col" className="px-3 py-3">
+                    <th key={col} scope="col" className="px-3 py-2.5">
                       {col}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/80">
+              <tbody className="divide-y divide-zinc-800/80">
                 {orderedGuesses.map((guess, rowIdx) => (
                   <tr
                     key={guess.movie.id}
-                    className="transition hover:bg-slate-900/50"
+                    className="transition hover:bg-zinc-900/40"
                   >
                     <th
                       scope="row"
-                      className="max-w-[180px] px-3 py-3 font-semibold text-slate-50"
+                      className="max-w-[215px] px-3 py-3 font-semibold text-zinc-50"
                     >
-                      <div className="truncate" title={guess.movie.title}>
-                        {guess.movie.title}
-                      </div>
-                      <div className="mt-0.5 font-mono text-[10px] font-normal text-slate-400">
-                        Guess #{evaluations.length - rowIdx}
+                      <div className="flex items-center gap-2.5">
+                        <MoviePoster
+                          movieId={guess.movie.id}
+                          title={guess.movie.title}
+                          posterUrl={guess.movie.posterUrl}
+                          industry={guess.movie.industry}
+                          size="xs"
+                          decorative
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate" title={guess.movie.title}>
+                            {guess.movie.title}
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] font-normal text-zinc-400">
+                            <span>Guess #{evaluations.length - rowIdx}</span>
+                            {guess.movie.industry === "Bollywood" && (
+                              <span className="rounded bg-rose-500/15 px-1 py-0.2 text-rose-200">
+                                Bollywood
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </th>
 
@@ -196,7 +221,7 @@ export function GuessBoard({ evaluations, maxGuesses }: GuessBoardProps) {
                       return (
                         <td key={attr.key} className="p-1.5 align-top">
                           <div
-                            className={`flex min-h-[68px] flex-col justify-between rounded-lg border px-2.5 py-2 ${pres.containerClass}`}
+                            className={`flex min-h-[64px] flex-col justify-between rounded-lg px-2.5 py-2 ${pres.containerClass}`}
                           >
                             <span className="sr-only">{pres.srDescription}</span>
                             <span
@@ -228,13 +253,23 @@ export function GuessBoard({ evaluations, maxGuesses }: GuessBoardProps) {
             {orderedGuesses.map((guess, rowIdx) => (
               <li
                 key={guess.movie.id}
-                className="rounded-2xl border border-slate-800 bg-[#111827] p-3.5 shadow-lg"
+                className="rounded-2xl border border-zinc-800 bg-[#121215] p-3.5 shadow-lg"
               >
-                <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-800 pb-2">
-                  <span className="font-semibold text-slate-50">
-                    {guess.movie.title}
-                  </span>
-                  <span className="font-mono text-xs text-slate-400">
+                <div className="mb-3 flex items-center justify-between gap-2 border-b border-zinc-800 pb-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <MoviePoster
+                      movieId={guess.movie.id}
+                      title={guess.movie.title}
+                      posterUrl={guess.movie.posterUrl}
+                      industry={guess.movie.industry}
+                      size="xs"
+                      decorative
+                    />
+                    <span className="truncate font-semibold text-zinc-50">
+                      {guess.movie.title}
+                    </span>
+                  </div>
+                  <span className="shrink-0 font-mono text-xs text-zinc-400">
                     Guess #{evaluations.length - rowIdx}
                   </span>
                 </div>
@@ -244,7 +279,7 @@ export function GuessBoard({ evaluations, maxGuesses }: GuessBoardProps) {
                     return (
                       <li
                         key={attr.key}
-                        className={`rounded-lg border p-2 ${pres.containerClass}`}
+                        className={`rounded-lg p-2 ${pres.containerClass}`}
                       >
                         <span className="sr-only">{pres.srDescription}</span>
                         <div

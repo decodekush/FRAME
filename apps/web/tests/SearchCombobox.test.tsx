@@ -8,6 +8,8 @@ const sampleResults: MovieSearchItem[] = [
     id: "mov_1",
     title: "Inception",
     normalizedTitle: "inception",
+    industry: "Hollywood",
+    posterUrl: "/api/v1/movies/mov_1/poster",
     releaseYear: 2010,
     director: "Christopher Nolan",
     genres: ["Sci-Fi", "Action"],
@@ -16,13 +18,15 @@ const sampleResults: MovieSearchItem[] = [
   },
   {
     id: "mov_2",
-    title: "Interstellar",
-    normalizedTitle: "interstellar",
-    releaseYear: 2014,
-    director: "Christopher Nolan",
-    genres: ["Sci-Fi", "Drama"],
-    contentRating: "PG-13",
-    popularity: 995,
+    title: "Dangal",
+    normalizedTitle: "dangal",
+    industry: "Bollywood",
+    posterUrl: "/api/v1/movies/mov_2/poster",
+    releaseYear: 2016,
+    director: "Nitesh Tiwari",
+    genres: ["Drama", "Sports"],
+    contentRating: "PG",
+    popularity: 992,
   },
 ];
 
@@ -65,10 +69,11 @@ describe("MovieSearchCombobox ARIA & Keyboard Navigation", () => {
     expect(options[0]).toHaveAttribute("aria-selected", "true");
     expect(input.getAttribute("aria-activedescendant")).toBe(options[0]?.id);
 
-    // Move down to Interstellar and press Enter
+    // Move down to Bollywood film Dangal and press Enter
     fireEvent.keyDown(input, { key: "ArrowDown" });
     expect(options[1]).toHaveAttribute("aria-selected", "true");
     expect(input.getAttribute("aria-activedescendant")).toBe(options[1]?.id);
+    expect(screen.getByText("Bollywood")).toBeInTheDocument();
 
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onSelectMovie).toHaveBeenCalledWith(sampleResults[1]);
