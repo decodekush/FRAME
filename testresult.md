@@ -8,48 +8,49 @@ This document details how **Frames** was tested across unit, database, REST API 
 
 | Check Layer                        | Command            | Scope                                                                                          | Observed Result                                               |
 | ---------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| **Static Type Checking**           | `pnpm check-types` | `@repo/shared`, `@repo/db`, `@repo/ui`, `api`, `web` (TS 7.0.2 + `next typegen`)               | **5/5 tasks passed**, 0 errors                                |
-| **Linting**                        | `pnpm lint`        | ESLint 10 (`--max-warnings 0`) with Next Core Web Vitals & React 19 Hooks rules                | **5/5 tasks passed**, 0 warnings, 0 errors                    |
-| **Production Build**               | `pnpm build`       | `tsc`, `prisma generate`, Next.js 16.3.4 Turbopack                                             | **4/4 tasks passed**                                          |
-| **Unit & Integration Tests**       | `pnpm test`        | 10 Vitest test files across `shared`, `db`, `api`, `web`                                       | **37/37 tests passed**, 0 failures                            |
-| **Browser E2E, Web Vitals & A11y** | `pnpm test:e2e`    | Production `next start` + Express API + PostgreSQL (`10,500` movies) in headless Google Chrome | **PASSED** (`LCP 76–116ms`, `CLS 0`, `0` axe-core violations) |
+| **Static Type Checking**           | `pnpm check-types` | `@repo/shared`, `@repo/db`, `@repo/ui`, `api`, `web` (TS 7.0.2 + `next typegen`)               | **5/5 tasks passed**, 0 errors                                 |
+| **Linting**                        | `pnpm lint`        | ESLint 10 (`--max-warnings 0`) with Next Core Web Vitals & React 19 Hooks rules                | **5/5 tasks passed**, 0 warnings, 0 errors                     |
+| **Production Build**               | `pnpm build`       | `tsc`, `prisma generate`, Next.js 16.3.4 Turbopack                                             | **4/4 tasks passed**                                           |
+| **Unit & Integration Tests**       | `pnpm test`        | 11 Vitest test files across `shared`, `db`, `api`, `web`                                       | **41/41 tests passed**, 0 failures                             |
+| **Browser E2E, Web Vitals & A11y** | `pnpm test:e2e`    | Production `next start` + Express API + PostgreSQL (`19,089` movies) in headless Google Chrome | **PASSED** (`LCP 96–168ms`, `CLS 0`, `0` axe-core violations)  |
 
 ---
 
 ## 1. How Each Layer Was Tested
 
-### A. Shared Domain Core (`packages/shared` — 4 files, 20 tests)
+### A. Shared Domain Core (`packages/shared` — 5 files, 24 tests)
 
 - [`normalize.test.ts`](./packages/shared/tests/normalize.test.ts) (3 tests): Verifies NFKD diacritic folding (`Amélie` → `amelie`, `WALL·E` → `wall e`), multi-word token matching, and exact > prefix > word-boundary > substring relevance ranking.
 - [`lru-cache.test.ts`](./packages/shared/tests/lru-cache.test.ts) (7 tests): Verifies O(1) LRU eviction order, recency refresh on `get()`, deterministic TTL expiration, non-positive capacity rejection, whitespace/case normalization, exhaustive-prefix local narrowing (`prefix-cache`), and non-exhaustive prefix safety (prevents false truncation when `totalMatches > cached.length`).
-- [`game-engine.test.ts`](./packages/shared/tests/game-engine.test.ts) (6 tests): Verifies puzzle numbering from `2026-09-06`, `BigInt`-safe box office formatting up to `$2.92B`, exact/close/miss/higher/lower logic across all 8 attributes, parent-studio conglomerate matching, deduced clue aggregation, and spoiler-free emoji share grids.
+- [`game-engine.test.ts`](./packages/shared/tests/game-engine.test.ts) (6 tests): Verifies puzzle numbering from `2026-09-06`, `BigInt`-safe box office formatting up to `$2.92B`, exact/close/miss/higher/lower logic across all 8 attributes, Hollywood & Bollywood conglomerate studio matching, deduced clue aggregation, and spoiler-free emoji share grids.
 - [`validators.test.ts`](./packages/shared/tests/validators.test.ts) (4 tests): Verifies Zod coercion/bounds (`limit` 1–25, `yearFrom <= yearTo`, `guessNumber` 1–10), rejection of control characters (`\u0000`), path-traversal IDs, impossible dates (`2026-02-30`), and far-future puzzle dates.
+- [`scoring.test.ts`](./packages/shared/tests/scoring.test.ts) (4 tests): Verifies `computePuzzleScore` penalties/streak caps, hint-first tie-breaker assumptions, `recomputeStreaks`, monthly perfection & milestone badge (`30/50/100/200/300/365` days) evaluation, and progressive hint disclosure (`buildMovieHints`).
 
 ### B. Catalog Integrity & Database (`packages/db` — 1 file, 2 tests)
 
-- [`catalog.test.ts`](./packages/db/tests/catalog.test.ts) (2 tests): Validates `buildFullMovieCatalog(10_500)` produces **≥ 10,500** unique `(title, releaseYear)` records, valid ranges across all attributes, non-empty normalized titles, and higher popularity weights for `CURATED_MOVIES` compared to generated catalog records.
-- Database Seed Verification (`pnpm db:seed`): Populated local PostgreSQL `frames` database with **10,500 movies** and **150 daily puzzles**, plus `pg_trgm` GIN and `text_pattern_ops` B-tree indexes.
+- [`catalog.test.ts`](./packages/db/tests/catalog.test.ts) (2 tests): Validates `buildFullMovieCatalog(10_500)` includes curated Hollywood and **Bollywood** films, unique `(title, releaseYear)` records, valid attribute ranges, non-empty normalized titles, and higher popularity weights for curated entries.
+- Database Seed Verification (`pnpm db:seed`): Populated local PostgreSQL `frames` database with **19,089 movies**, **150 daily puzzles**, **6 demo leaderboard users**, and `pg_trgm` GIN + `text_pattern_ops` B-tree indexes.
 
-### C. Node.js REST API & PostgreSQL Integration (`apps/api` — 2 files, 10 tests)
+### C. Node.js REST API & PostgreSQL Integration (`apps/api` — 2 files, 9 tests)
 
-- [`search-index.unit.test.ts`](./apps/api/tests/search-index.unit.test.ts) (3 tests): Loads 10,500 records into `MovieSearchIndex`, tests multi-word/diacritic/year-range filtering, and benchmarks **50 queries** asserting both **p95 < 50ms** and **max < 50ms**.
-- [`api.integration.test.ts`](./apps/api/tests/api.integration.test.ts) (7 tests via Supertest against real PostgreSQL):
+- [`search-index.unit.test.ts`](./apps/api/tests/search-index.unit.test.ts) (3 tests): Loads catalog into `MovieSearchIndex`, verifies Bollywood lookups (`Dangal`, `Dilwale Dulhania Le Jayenge`) alongside Hollywood titles, tests multi-word/diacritic/year-range filtering, and benchmarks **50 queries** asserting both **p95 < 50ms** and **max < 50ms**.
+- [`api.integration.test.ts`](./apps/api/tests/api.integration.test.ts) (6 tests via Supertest against real PostgreSQL):
   - `GET /api/v1/health`: Verifies DB health, `catalogCount >= 10500`, `X-Request-Id`, `X-Response-Time`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`.
-  - `GET /api/v1/movies/search`: Verifies Zod `400 VALIDATION_ERROR` responses, `<50ms` HTTP search across 10 queries, `Cache-Control`, `ETag` + `If-None-Match` → `304 Not Modified`, and direct PostgreSQL indexed SQL query latency (`<50ms`).
-  - `GET /api/v1/puzzle/daily` & `/archive`: Confirms secret `movie`/`answer` fields are never leaked and invalid/future dates return `400`.
-  - `POST /api/v1/guesses`: Confirms non-terminal wrong guesses hide `answer`, while 10th guess or winning guess reveals `answer` and updates puzzle statistics cleanly.
-  - Rate limiting & 404 handling: Confirms `429 RATE_LIMIT_EXCEEDED` with `Retry-After` and JSON `404 ROUTE_NOT_FOUND`.
+  - `GET /api/v1/movies/search` & `/movies/:id/poster`: Verifies Zod `400` validation errors, `<50ms` search across queries (including Bollywood titles), `ETag` + `304`, and immutable SVG poster generation (`image/svg+xml`).
+  - Strict daily-only enforcement: Confirms un-unlocked past dates return `403 MISSED_DAY_LOCKED`.
+  - Fallback Auth + Calendar `70`-Coin Unlock + Leaderboard Flow: Verifies `POST /api/v1/auth/dev-login` session cookies, `+10` coin award on solve, `POST /api/v1/puzzle/hint`, atomic `70`-coin unlock of missed days (`409` on insufficient coins), badge awards, and hint-first Leaderboard ordering.
+  - Rate limiting & 404 handling: Confirms `429 RATE_LIMIT_EXCEEDED` and JSON `404 ROUTE_NOT_FOUND`.
 
-### D. Frontend Hooks, Components & Accessibility (`apps/web` — 3 files, 5 tests)
+### D. Frontend Hooks, Components & Accessibility (`apps/web` — 3 files, 6 tests)
 
 - [`useDebouncedMovieSearch.test.ts`](./apps/web/tests/useDebouncedMovieSearch.test.ts) (2 tests): Simulates rapid typing, exhaustive prefix refinement, and case/whitespace revisits; asserts **≥ 70% API call reduction** and verifies `AbortController` aborts stale in-flight HTTP requests.
-- [`SearchCombobox.test.tsx`](./apps/web/tests/SearchCombobox.test.tsx) (2 tests): Validates WAI-ARIA 1.2 attributes (`role="combobox"`, `aria-autocomplete="list"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, `role="listbox"`, `role="option"`, `aria-selected`), keyboard `ArrowDown`/`Enter`/`Escape`, and duplicate-guess blocking.
-- [`FramesGame.integration.test.tsx`](./apps/web/tests/FramesGame.integration.test.tsx) (1 end-to-end UI flow test): Tests search → prefix cache hit → wrong guess → clue summary bar → winning guess → clipboard Wordle share grid → `localStorage` persistence → modal `Escape` handling → `axe-core` DOM accessibility audit (`0` violations).
+- [`SearchCombobox.test.tsx`](./apps/web/tests/SearchCombobox.test.tsx) (2 tests): Validates WAI-ARIA 1.2 attributes, Bollywood tag rendering, poster thumbnails, keyboard `ArrowDown`/`Enter`/`Escape`, and duplicate-guess blocking.
+- [`FramesGame.integration.test.tsx`](./apps/web/tests/FramesGame.integration.test.tsx) (2 integration tests): Verifies full gameplay (Bollywood search, progressive hints, LRU cache hits, win rewards, share grid, `localStorage` persistence) plus local fallback sign-in → Dashboard → `70`-coin missed-day unlock → Leaderboard + `axe-core` accessibility audits (`0` violations).
 
 ### E. Live Production Chrome E2E, Web Vitals & Computed Accessibility ([`browser.e2e.mjs`](./apps/web/tests/e2e/browser.e2e.mjs))
 
-- Spawns compiled Express API (`apps/api/dist/index.js` on `:3101`) + production Next.js server (`next start` on `:3100`) connected to PostgreSQL (`10,500` movies).
-- Automates headless Google Chrome across desktop (`1280x800`) and mobile (`375x812`) viewports, measuring `PerformanceObserver` Web Vitals (`LCP`, `FCP`, `CLS`, `TTFB`), verifying search cache hits, guess submission (`POST /api/v1/guesses` `200`), reload `localStorage` persistence, modal keyboard interactions, zero horizontal overflow, zero console/page/5xx errors, and live computed `axe-core` audits (including color contrast).
+- Spawns compiled Express API (`apps/api/dist/index.js` on `:3101`) + production Next.js server (`next start` on `:3100`) connected to PostgreSQL (**19,089 movies**).
+- Automates headless Google Chrome across desktop (`1280x800`) and mobile (`375x812`) viewports, measuring `PerformanceObserver` Web Vitals (`LCP`, `FCP`, `CLS`, `TTFB`), verifying search cache hits, Bollywood poster image loading (`complete && naturalWidth > 0`), progressive hints, guess submission (`POST /api/v1/guesses` `200`), reload persistence, fallback sign-in, Dashboard calendar/badges, Leaderboard tie-breakers, zero horizontal overflow, zero console/page/5xx errors, and live computed `axe-core` audits across all views.
 
 ---
 
@@ -86,10 +87,10 @@ Observed across 3 full E2E runs (`pnpm test:e2e`) against `next start`:
 
 | Metric                             | Observed Values       | Latest Post-Commit Run | Threshold   |
 | ---------------------------------- | --------------------- | ---------------------- | ----------- |
-| **Largest Contentful Paint (LCP)** | `76 ms` – `116 ms`    | **`96 ms`**            | `< 2500 ms` |
-| **First Contentful Paint (FCP)**   | `76 ms` – `116 ms`    | **`96 ms`**            | —           |
-| **Cumulative Layout Shift (CLS)**  | `0`                   | **`0`**                | `< 0.1`     |
-| **Time to First Byte (TTFB)**      | `10.0 ms` – `39.2 ms` | **`11.9 ms`**          | —           |
+| **Largest Contentful Paint (LCP)** | `76 ms` – `168 ms`    | **`168 ms`** (`Matte Noir` redesign) | `< 2500 ms` |
+| **First Contentful Paint (FCP)**   | `76 ms` – `168 ms`    | **`168 ms`**                         | —           |
+| **Cumulative Layout Shift (CLS)**  | `0`                   | **`0`**                              | `< 0.1`     |
+| **Time to First Byte (TTFB)**      | `10.0 ms` – `88.2 ms` | **`88.2 ms`**                        | —           |
 
 Production bundle & static assets observed in `apps/web/.next/static`:
 
@@ -134,5 +135,5 @@ Every optimization below was driven by direct test or benchmark failures observe
 
 ## Verification Scope Notes
 
-- All database integration and Chrome E2E benchmarks ran against a local PostgreSQL instance (`frames`) seeded with 10,500 movies and 150 daily puzzles; the original Neon host in `packages/db/.env` did not resolve via DNS in this environment.
-- No historical pre-optimization production build or 50+ human usability study exists in this repository; therefore, all numbers reported above reflect direct measurements taken on the current codebase in this session.
+- All database integration and Chrome E2E benchmarks ran against a local PostgreSQL instance (`frames`) seeded with up to 19,089 movies (earlier baseline measurements on the initial 10,500-movie seed) and 150 daily puzzles; the original Neon host in `packages/db/.env` did not resolve via DNS in this environment.
+- No historical pre-optimization production build or 50+ human usability study exists in this repository; therefore, all numbers reported above reflect direct measurements taken on this codebase.

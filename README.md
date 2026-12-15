@@ -1,17 +1,24 @@
 # Frames — Daily Movie Guessing Game
 
-**Frames** is a full-stack, responsive daily cinema deduction game inspired by **Wordle** (daily puzzle cadence, 10-attempt limit, streaks, spoiler-free emoji sharing) and **Spotle** (8-attribute similarity clues). Players search an indexed catalog of **10,500+ films** in real time with sub-50ms server latency and client-side LRU caching + debouncing.
+**Frames** is a full-stack, responsive daily cinema deduction game inspired by **Wordle** (strict once-a-day cadence, 10-attempt limit, 🔥 streaks, spoiler-free emoji sharing), **Spotle** (8-attribute similarity clues), and **LeetCode** (monthly completion calendar, virtual coins, missed-day recovery tickets, and milestone badges). Players search an indexed catalog of **19,089 Hollywood, Bollywood, and World Cinema films** with SVG movie poster thumbnails, sub-50ms search latency, and client-side LRU caching + debouncing.
+
+> **Product & Behavioral Economics Deep Dive:** See [`PRODUCT_AND_BEHAVIORAL_ANALYSIS.md`](./PRODUCT_AND_BEHAVIORAL_ANALYSIS.md) for a detailed PM + Systems Engineering analysis on why a strict single-puzzle-per-day constraint sustains long-term retention (scarcity, Zeigarnik Effect, Loss Aversion, Fogg's `B = MAP`, the `7:1` coin-sink equilibrium, and NYT/Wordle acquisition economics).
 
 ---
 
 ## Features
 
-- **Daily & Archive Gameplay**: One shared daily film per UTC date (keyed relative to launch date `2026-09-06`), plus a playable archive of past puzzles and local streak/guess-distribution persistence.
-- **8-Attribute Deduction Engine**: Evaluates **Release Year**, **Genres**, **Box Office**, **MPAA Rating**, **Critics Score**, **Studio** (including parent conglomerate matching), **Director**, and **Top Cast** with exact (`Green`), close/partial (`Amber`), miss (`Slate`), and directional (`↑ Higher` / `↓ Lower`) cues.
-- **Sub-50ms Search Across 10,500+ Films**: PostgreSQL (`pg_trgm` GIN + `text_pattern_ops` B-tree) persistence paired with an in-memory bigram inverted index (`MovieSearchIndex`) and HTTP `ETag` / `304 Not Modified` caching.
+- **Strict Daily-Only Gameplay & Calendar Recovery**: One shared daily film per UTC date (`LAUNCH_DATE_UTC = 2026-09-06`). Past missed days are locked by default (`403 MISSED_DAY_LOCKED`) and can only be unlocked from your personal monthly calendar using **70 coins** earned from daily wins (**+10 coins** each).
+- **Hollywood + Bollywood Catalog & SVG Posters**: **19,089 seeded films** including curated Bollywood cinema across eras and Indian conglomerate studio matching, paired with immutable genre-themed SVG poster thumbnails (`GET /api/v1/movies/:id/poster`) across search suggestions, guess rows, and outcome reveals.
+- **Gamification, Fire Streaks, Badges & Hint-First Leaderboard**:
+  - **🔥 Fire Streaks & LeetCode-Style Monthly Calendar**: Visual completed vs. missed vs. coin-unlocked days.
+  - **Monthly Perfection & Milestone Badges**: Automatic badges for completing every eligible puzzle in a calendar month and hitting **30, 50, 100, 200, 300, and 365** daily solves.
+  - **3 Progressive Hints & Tie-Breaker Scoring**: Precision score (`1000` base, `-75`/extra guess, `-160`/hint, streak bonus) where leaderboard ties break by **lowest average hints used**, then fewest guesses, then longest streak.
+- **Google & GitHub OAuth (+ Local Dev Fallback)**: Real OAuth 2.0 flows with `HttpOnly` SHA-256 session cookies (`frames_session`), plus configurable local sandbox fallback sign-in for development.
+- **8-Attribute Deduction Engine**: Evaluates **Release Year**, **Genres**, **Box Office**, **MPAA Rating**, **Critics Score**, **Studio** (including Hollywood & Bollywood parent conglomerates), **Director**, and **Top Cast** with exact (`Green`), close/partial (`Gold`), miss (`Charcoal`), and directional (`↑ Higher` / `↓ Lower`) cues.
+- **Sub-50ms Search Across 19,089 Films**: PostgreSQL (`pg_trgm` GIN + `text_pattern_ops` B-tree) persistence paired with an in-memory bigram inverted index (`MovieSearchIndex`) and HTTP `ETag` / `304 Not Modified` caching.
 - **Client LRU Caching & Debouncing**: `MovieSearchCache` combines an O(1) Least Recently Used cache, exhaustive-prefix local filtering, 180ms input debouncing, and `AbortController` request cancellation.
-- **Web Standards & WCAG 2.1 AA Accessibility**: Full WAI-ARIA 1.2 combobox/listbox navigation (`ArrowUp`/`ArrowDown`/`Home`/`End`/`Enter`/`Escape`, `/` shortcut), `aria-live` polite announcements, focus-trapped dialogs, non-color-only badge symbols (`✓`, `~`, `↑`, `↓`, `✕`), and responsive zero-overflow mobile cards + desktop table.
-- **SSR + Asset Optimization**: Server-side rendered initial page shell, preloaded `Geist` variable WOFF fonts, Tailwind CSS v4, runtime same-origin `/api/v1/[...path]` proxy (no browser CORS preflights), and lazy-loaded secondary modals via `next/dynamic`.
+- **Web Standards, Matte Noir UI & WCAG 2.1 AA Accessibility**: Matte charcoal obsidian UI (`#0a0a0c`), full WAI-ARIA 1.2 combobox/listbox navigation (`/` shortcut), `aria-live` polite announcements, focus-trapped modals, zero horizontal overflow across desktop & `375px` mobile, and `0` `axe-core` violations.
 
 ---
 
@@ -45,7 +52,7 @@ flowchart TB
 
   subgraph DbPkg["packages/db — @repo/db + PostgreSQL"]
     Prisma["Prisma Client + BigInt DTOs"]
-    PG[("PostgreSQL (10,500 Movies, pg_trgm + text_pattern_ops, 150 DailyPuzzles)")]
+    PG[("PostgreSQL (19,089 Movies, Users/Sessions/Badges, 150 DailyPuzzles)")]
   end
 
   User --> SSR
@@ -79,12 +86,12 @@ flowchart TD
   PrefixHit -- No --> Debounce["Wait 180ms Debounce Window"]
   Debounce --> FetchAPI["GET /api/v1/movies/search?q=...&limit=10 (If-None-Match ETag)"]
   FetchAPI --> ServerVal["Express Zod Validation (400 on invalid input)"]
-  ServerVal --> Bigram["MovieSearchIndex Bigram Lookup (<3ms across 10,500+ records)"]
+  ServerVal --> Bigram["MovieSearchIndex Bigram Lookup (<3ms across 19,089 records)"]
   Bigram --> StoreCache["Store in Client LRUCache (Capacity 250, TTL 5m)"]
   StoreCache --> Render["Render Accessible Listbox + Live Telemetry"]
 ```
 
-### 3. Daily Guess Evaluation & Anti-Spoiler Lifecycle
+### 3. Strict Daily Evaluation, Coin Recovery & Gamification Lifecycle
 
 ```mermaid
 sequenceDiagram
@@ -98,15 +105,15 @@ sequenceDiagram
   API->>DB: Load DailyPuzzle metadata & stats (never returns target Movie)
   API-->>Web: 200 DailyPuzzleSummary (#puzzleNumber, maxGuesses=10, stats)
 
-  Player->>Web: Selects movie guess from ARIA Combobox
-  Web->>API: POST /api/v1/guesses { movieId, puzzleDate, guessNumber }
-  API->>API: Zod validation (movieId pattern, date bounds, guessNumber 1..10)
+  Player->>Web: Selects movie guess (optional Cookie auth + Hints)
+  Web->>API: POST /api/v1/guesses { movieId, puzzleDate?, guessNumber }
+  API->>API: Zod validation + strict missed-day lock check (403 if un-unlocked past date)
   API->>DB: Fetch guessed Movie + target DailyPuzzle.movie
   API->>API: evaluateGuess(guess, target) across 8 attributes
 
   alt won == true OR guessNumber == 10
-    API->>DB: Atomically increment DailyPuzzle plays / wins / totalGuesses
-    API-->>Web: 200 { won, isGameOver: true, evaluation, answer }
+    API->>DB: $transaction: update PuzzleAttempt, +10 coins, computePuzzleScore, streaks, badges
+    API-->>Web: 200 { won, isGameOver: true, evaluation, answer, coinsEarned, scoreEarned }
   else game continues
     API-->>Web: 200 { won: false, isGameOver: false, evaluation } (answer omitted)
   end
@@ -153,7 +160,7 @@ Players have **10 guesses** per puzzle. Each guessed film is compared against th
    - Copy [`packages/db/.env.example`](./packages/db/.env.example) to `packages/db/.env` and point `DATABASE_URL` to your PostgreSQL database.
    - Optionally copy [`apps/api/.env.example`](./apps/api/.env.example) and [`apps/web/.env.example`](./apps/web/.env.example) if customizing ports or API URLs.
 
-3. **Create database schema and seed 10,500+ movies**:
+3. **Create database schema and seed 19,089 movies**:
 
    ```bash
    createdb frames
@@ -161,7 +168,7 @@ Players have **10 guesses** per puzzle. Each guessed film is compared against th
    pnpm db:seed
    ```
 
-   `pnpm db:seed` creates `pg_trgm` and `text_pattern_ops` indexes and idempotently seeds **10,500 movies** and **150 daily puzzles**.
+   `pnpm db:seed` creates `pg_trgm` and `text_pattern_ops` indexes and idempotently seeds **19,089 movies** (Hollywood, Bollywood, World Cinema), **150 daily puzzles**, and **6 demo leaderboard profiles**.
 
 4. **Start the development servers**:
 
@@ -169,7 +176,7 @@ Players have **10 guesses** per puzzle. Each guessed film is compared against th
    pnpm dev
    ```
    - Frontend: `http://localhost:3000`
-   - REST API: `http://localhost:3001`
+   - REST API: `http://localhost:3001` (supports real Google/GitHub OAuth keys in `.env` or local fallback login when `ALLOW_DEV_OAUTH_DEMO=true` / non-production)
 
 5. **Production build & start**:
    ```bash
@@ -182,31 +189,39 @@ Players have **10 guesses** per puzzle. Each guessed film is compared against th
 
 - Press `/` anywhere on the page to jump focus directly to the movie search combobox.
 - Use `ArrowUp` / `ArrowDown` / `Home` / `End` to browse search suggestions, `Enter` to submit the highlighted movie, and `Escape` to close the dropdown or any open modal.
-- Use the header buttons (**Rules**, **Archive**, **Stats**, **Cache**) to review attribute rules, replay past daily puzzles, inspect local win streaks/guess distributions, or view live LRU cache hit-rate and latency telemetry.
+- Switch tabs across **Play**, **Dashboard** (🔥 streak, 🪙 coins, monthly calendar + 70-coin missed-day unlock, and badges), and **Leaderboard**, or open **Rules**, **Stats**, and **Cache** telemetry.
 
 ---
 
 ## REST API Reference (`/api/v1`)
 
-| Method & Path                | Description                                                            | Validation & Caching                                                                                         |
-| ---------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `GET /api/v1/health`         | Verifies PostgreSQL connectivity and returns `catalogCount`            | `Cache-Control: no-store`                                                                                    |
-| `GET /api/v1/movies/search`  | Search 10,500+ films (`q`, `limit` 1–25, optional `yearFrom`/`yearTo`) | Zod validated (`400` on invalid), `ETag` / `304`, `Cache-Control: public, max-age=60`, `X-Search-Latency-Ms` |
-| `GET /api/v1/movies/:id`     | Fetch single movie DTO by ID                                           | Safe ID regex validated, `404` if missing, `Cache-Control: public, max-age=300`                              |
-| `GET /api/v1/puzzle/daily`   | Fetch daily puzzle metadata & community stats (`?date=YYYY-MM-DD`)     | Valid calendar & date-range checked; never exposes answer                                                    |
-| `GET /api/v1/puzzle/archive` | Paginated list of past puzzles (`page`, `pageSize` 1–50)               | Zod validated; `Cache-Control: public, max-age=60`                                                           |
-| `POST /api/v1/guesses`       | Evaluate guess `{ movieId, puzzleDate?, guessNumber }`                 | Zod validated, returns 8-attribute comparison; reveals `answer` only when `won \|\| isGameOver`              |
+| Method & Path                     | Description                                                                        | Validation & Auth                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET /api/v1/health`              | Verifies PostgreSQL connectivity and returns `catalogCount`                        | `Cache-Control: no-store`                                                                 |
+| `GET /api/v1/auth/me`             | Current signed-in user + Google/GitHub OAuth & dev-fallback capability flags       | Reads `HttpOnly` `frames_session` cookie                                                  |
+| `GET /api/v1/auth/google\|github` | Initiates Google / GitHub OAuth 2.0 flow with CSRF state cookie                    | `501` if OAuth secrets unset                                                              |
+| `POST /api/v1/auth/dev-login`     | Local/sandbox fallback session login when OAuth credentials are unset              | Zod validated; disabled in production unless `ALLOW_DEV_OAUTH_DEMO=true`                |
+| `POST /api/v1/auth/logout`        | Clears session cookie and deletes DB session row                                   | `Cache-Control: no-store`                                                                 |
+| `GET /api/v1/movies/search`       | Search 19,089 films (`q`, `limit` 1–25, optional `yearFrom`/`yearTo`)              | Zod validated, `ETag` / `304`, `Cache-Control: public, max-age=60`, `X-Search-Latency-Ms` |
+| `GET /api/v1/movies/:id/poster`   | Immutable genre-styled SVG movie poster thumbnail                                  | `image/svg+xml`, `ETag`, `Cache-Control: public, max-age=31536000, immutable`             |
+| `GET /api/v1/puzzle/daily`        | Fetch daily puzzle metadata & community stats (`?date=YYYY-MM-DD`)                 | Never exposes secret target movie                                                         |
+| `POST /api/v1/puzzle/hint`        | Reveal progressive clue (`1..3`) for today's or an unlocked puzzle                 | Requires unlocked attempt for past dates; updates DB `hintsUsed` if signed in             |
+| `POST /api/v1/guesses`            | Evaluate guess; awards `+10` coins, score, streaks & badges atomically on daily win | `403 MISSED_DAY_LOCKED` for un-unlocked past dates; hides answer until terminal state     |
+| `GET /api/v1/user/dashboard`      | Profile summary, active puzzle attempt, badges, rank, and monthly calendar         | Auth required (`401` if unauthenticated)                                                  |
+| `GET /api/v1/user/calendar`       | Monthly calendar day states (`solved`, `missed`, `unlocked`, `today_*`)            | Auth required; Zod `year`/`month` validation                                              |
+| `POST /api/v1/calendar/unlock`    | Atomically spends `70` coins to unlock a missed past date for replay               | Auth required; PostgreSQL transaction prevents double-spend (`409` on insufficient coins) |
+| `GET /api/v1/leaderboard`         | Global standings sorted by `totalScore`, tie-broken by lowest `avgHintsUsed`       | Public read; marks `currentUserRank` when signed in                                       |
 
 ---
 
 ## Testing & Verification
 
-Full testing methodology, benchmark results, accessibility audits, and optimization comparisons are documented in [testresult.md](./testresult.md).
+Full testing methodology, measured benchmarks, accessibility audits, and optimization comparisons are documented in [testresult.md](./testresult.md).
 
 ```bash
 pnpm check-types   # TypeScript checks across all packages and apps
 pnpm lint          # ESLint (--max-warnings 0) across all workspaces
 pnpm build         # Production builds (@repo/shared, @repo/db, api, web)
-pnpm test          # Unit + PostgreSQL/Express integration + React/axe-core tests (37 tests)
+pnpm test          # Unit + PostgreSQL/Express integration + React/axe-core tests (41 tests)
 pnpm test:e2e      # Production Chrome E2E, Web Vitals LCP/CLS/TTFB & computed axe-core audit
 ```
