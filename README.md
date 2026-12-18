@@ -121,6 +121,24 @@ sequenceDiagram
   Web->>Web: Update GuessBoard, ClueSummaryBar, aria-live region & localStorage
 ```
 
+### 4. Gamification Economy, Calendar Recovery & Hint-First Leaderboard
+
+```mermaid
+flowchart TD
+  SignIn["Google / GitHub OAuth or Local Fallback Session"] --> Dash["User Dashboard: Monthly Calendar + 🔥 Streak + Coins"]
+  Dash --> Today["Play Today's Strict Daily Film"]
+  Dash --> Missed{"Missed Past Day on Calendar?"}
+
+  Missed -->|"Spend 70 Coins"| Unlock["POST /api/v1/calendar/unlock (Atomic Debit)"]
+  Unlock --> PlayUnlocked["Play Unlocked Past Day & Restore Continuity"]
+
+  Today --> Outcome{"Solved Within 10 Guesses?"}
+  PlayUnlocked --> Outcome
+
+  Outcome -->|"Yes"| Award["Atomic $transaction: +10 Coins + Precision Score + Badges"]
+  Award --> Rank["Leaderboard Sort: Total Score DESC -> Avg Hints ASC -> Avg Guesses ASC"]
+```
+
 ---
 
 ## Attribute Comparison Rules
